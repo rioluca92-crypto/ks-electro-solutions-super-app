@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#17121d">
+  <meta name="description" content="KS Electro Solutions Super App">
+  <title>KS Electro Solutions — Super App</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="KS Electro Solutions home">
+        <span class="brand-mark">KS</span>
+        <span><strong>KS ELECTRO</strong><small>VISION OF SPARKING NATION</small></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="nav-list" id="sideNav">
+        <button class="nav-item active" data-page="dashboard">⌂ <span>Dashboard</span></button>
+        <button class="nav-item" data-page="attendance">◷ <span>Attendance</span></button>
+        <button class="nav-item" data-page="employees">♙ <span>Employees & HR</span></button>
+        <button class="nav-item" data-page="payroll">₹ <span>Payroll</span></button>
+        <button class="nav-item" data-page="projects">▦ <span>Projects & Sites</span></button>
+        <button class="nav-item" data-page="materials">▤ <span>Materials & Inventory</span></button>
+        <button class="nav-item" data-page="documents">▧ <span>Documents & Forms</span></button>
+        <button class="nav-item" data-page="accounts">₹ <span>Accounts & Expenses</span></button>
+        <button class="nav-item" data-page="reports">▥ <span>Reports & Analytics</span></button>
+      </nav>
+      <div class="sidebar-bottom"><span class="status-dot"></span> New project workspace</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-button menu-toggle" id="menuToggle" aria-label="Toggle menu">☰</button>
+        <div class="crumb"><span>KS ELECTRO SOLUTIONS</span><b id="pageCrumb">/ Dashboard</b></div>
+        <button class="avatar" aria-label="Profile">KS</button>
+      </header>
+      <section class="content" id="pageContent">
+        <div class="welcome-row">
+          <div><p class="eyebrow">WORKSPACE OVERVIEW</p><h1>Master Dashboard</h1><p class="muted">Welcome to your new business management workspace.</p></div>
+          <span class="date-chip" id="todayDate"></span>
+        </div>
+        <div class="hero-card">
+          <div class="hero-copy"><span class="hero-kicker">ONE WORKSPACE. EVERY OPERATION.</span><h2>Powering your work,<br>from site to office.</h2><p>Manage people, projects, materials and business documents in one place.</p><button class="primary-button" data-go="documents">Create a document <span>→</span></button></div>
+          <div class="hero-orbit"><div class="orbit-ring"></div><div class="orbit-core">KS</div><i class="orbit-dot dot-one"></i><i class="orbit-dot dot-two"></i><i class="orbit-dot dot-three"></i></div>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>Business modules</h2></div><span class="muted small">Your workspace at a glance</span></div>
+        <div class="module-grid">
+          <button class="module-card" data-go="attendance"><span class="module-icon orange">◷</span><strong>Attendance</strong><small>Clock-in, history & site tracking</small><span class="card-arrow">↗</span></button>
+          <button class="module-card" data-go="employees"><span class="module-icon purple">♙</span><strong>Employees & HR</strong><small>People, roles & employee records</small><span class="card-arrow">↗</span></button>
+          <button class="module-card" data-go="payroll"><span class="module-icon green">₹</span><strong>Payroll</strong><small>Salary, payslips & payroll reports</small><span class="card-arrow">↗</span></button>
+          <button class="module-card" data-go="projects"><span class="module-icon blue">▦</span><strong>Projects & Sites</strong><small>Project progress and site operations</small><span class="card-arrow">↗</span></button>
+          <button class="module-card" data-go="materials"><span class="module-icon amber">▤</span><strong>Materials</strong><small>Stock, issue and receiving records</small><span class="card-arrow">↗</span></button>
+          <button class="module-card" data-go="documents"><span class="module-icon pink">▧</span><strong>Documents & Forms</strong><small>Generate and manage company documents</small><span class="card-arrow">↗</span></button>
+        </div>
+        <div class="notice"><span>✦</span><div><strong>Fresh foundation</strong><p>This is the first visual prototype. Login, database and live business records will be added in later stages.</p></div></div>
+      </section>
+      <footer>© <span id="year"></span> KS Electro Solutions <span>•</span> VISION OF SPARKING NATION</footer>
+    </main>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>
