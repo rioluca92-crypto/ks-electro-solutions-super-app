@@ -25,7 +25,7 @@ async function signInAdmin(event){
  const {data,error}=await window.ksSupabase.auth.signInWithPassword({email,password});
  authBusy=false;
  if(error){button.disabled=false;button.textContent="Sign in securely →";setNotice(error.message,"error");return;}
- await loadAdmin(data.user);
+ // The Supabase SIGNED_IN event loads and verifies the Admin profile.
 }
 async function loadAdmin(user){
  if(!user){currentAdmin=null;renderSignIn();return;}
