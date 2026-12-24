@@ -16,7 +16,7 @@ as $$
   )))
 $$;
 
-create or replace function public.validate_employee_punch_location(
+create or replace function private.validate_employee_punch_location(
   p_latitude double precision,
   p_longitude double precision,
   p_accuracy_m double precision
@@ -94,7 +94,7 @@ declare
   v_log_id uuid;
   v_work_date date := (now() at time zone 'Asia/Kolkata')::date;
 begin
-  v_location_id := public.validate_employee_punch_location(
+  v_location_id := private.validate_employee_punch_location(
     p_latitude, p_longitude, p_accuracy_m
   );
 
@@ -138,9 +138,8 @@ declare
   v_employee public.employees%rowtype;
   v_location_id uuid;
   v_log_id uuid;
-  v_work_date date := (now() at time zone 'Asia/Kolkata')::date;
 begin
-  v_location_id := public.validate_employee_punch_location(
+  v_location_id := private.validate_employee_punch_location(
     p_latitude, p_longitude, p_accuracy_m
   );
 
@@ -149,7 +148,44 @@ begin
   where user_id = auth.uid() and employment_status = 'active'
   limit 1;
 
-  if p_shift_code is null or p_shift_code !~ '^[A-Za-z0-9_-]{1,24}$' then
+  if p_shift_code is null or p_shift_code !~ '^[A-Za-z0-9_-]{1,24}
+      out_latitude = p_latitude,
+      out_longitude = p_longitude,
+      out_accuracy_m = p_accuracy_m
+  where employee_id = v_employee.id
+    and location_id = v_location_id
+    and shift_code = upper(p_shift_code)
+    and clock_in is not null
+    and clock_in <= now()
+    and clock_out is null
+  returning id into v_log_id;
+
+  if v_log_id is null then
+    raise exception 'No open clock-in found for this shift and date'
+      using errcode = 'P0002';
+  end if;
+
+  return v_log_id;
+end;
+$$;
+
+revoke all on function public.distance_meters(double precision,double precision,double precision,double precision) from public, anon, authenticated;
+revoke all on function private.validate_employee_punch_location(double precision,double precision,double precision) from public, anon, authenticated;
+revoke all on function public.attendance_clock_in(double precision,double precision,double precision,text) from public, anon, authenticated;
+revoke all on function public.attendance_clock_out(double precision,double precision,double precision,text) from public, anon, authenticated;
+
+create unique index if not exists attendance_one_open_shift_per_employee
+  on public.attendance_logs(employee_id, shift_code)
+  where clock_in is not null and clock_out is null;
+
+grant execute on function public.attendance_clock_in(double precision,double precision,double precision,text) to authenticated;
+grant execute on function public.attendance_clock_out(double precision,double precision,double precision,text) to authenticated;
+
+comment on function public.attendance_clock_in(double precision,double precision,double precision,text) is
+'Validates authenticated employee, assigned active site, GPS accuracy <=50m and configured geofence before clock-in.';
+comment on function public.attendance_clock_out(double precision,double precision,double precision,text) is
+'Validates authenticated employee, assigned active site, GPS accuracy <=50m and configured geofence before clock-out.';
+ then
     raise exception 'Invalid shift code' using errcode = '22023';
   end if;
 
@@ -176,7 +212,7 @@ end;
 $$;
 
 revoke all on function public.distance_meters(double precision,double precision,double precision,double precision) from public, anon, authenticated;
-revoke all on function public.validate_employee_punch_location(double precision,double precision,double precision) from public, anon, authenticated;
+revoke all on function private.validate_employee_punch_location(double precision,double precision,double precision) from public, anon, authenticated;
 revoke all on function public.attendance_clock_in(double precision,double precision,double precision,text) from public, anon, authenticated;
 revoke all on function public.attendance_clock_out(double precision,double precision,double precision,text) from public, anon, authenticated;
 
