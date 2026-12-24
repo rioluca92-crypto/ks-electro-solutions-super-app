@@ -136,7 +136,7 @@ as $$
       )
     ), false
   )
-$;
+$$;
 
 revoke all on function private.current_app_role() from public, anon;
 revoke all on function private.can_manage_location(uuid) from public, anon;
