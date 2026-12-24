@@ -34,7 +34,7 @@ begin
     raise exception 'Authentication required' using errcode = '42501';
   end if;
 
-  if public.current_app_role() <> 'employee' then
+  if private.current_app_role() <> 'employee' then
     raise exception 'Employee account required' using errcode = '42501';
   end if;
 
@@ -148,7 +148,13 @@ begin
   where user_id = auth.uid() and employment_status = 'active'
   limit 1;
 
-  if p_shift_code is null or p_shift_code !~ '^[A-Za-z0-9_-]{1,24}
+  if p_shift_code is null or p_shift_code !~ '^[A-Za-z0-9_-]{1,24}$' then
+    raise exception 'Invalid shift code' using errcode = '22023';
+  end if;
+
+  -- No work_date filter: an overnight shift can be clocked out after midnight.
+  update public.attendance_logs
+  set clock_out = now(),
       out_latitude = p_latitude,
       out_longitude = p_longitude,
       out_accuracy_m = p_accuracy_m
@@ -161,7 +167,7 @@ begin
   returning id into v_log_id;
 
   if v_log_id is null then
-    raise exception 'No open clock-in found for this shift and date'
+    raise exception 'No open clock-in found for this shift'
       using errcode = 'P0002';
   end if;
 
@@ -177,44 +183,6 @@ revoke all on function public.attendance_clock_out(double precision,double preci
 create unique index if not exists attendance_one_open_shift_per_employee
   on public.attendance_logs(employee_id, shift_code)
   where clock_in is not null and clock_out is null;
-
-grant execute on function public.attendance_clock_in(double precision,double precision,double precision,text) to authenticated;
-grant execute on function public.attendance_clock_out(double precision,double precision,double precision,text) to authenticated;
-
-comment on function public.attendance_clock_in(double precision,double precision,double precision,text) is
-'Validates authenticated employee, assigned active site, GPS accuracy <=50m and configured geofence before clock-in.';
-comment on function public.attendance_clock_out(double precision,double precision,double precision,text) is
-'Validates authenticated employee, assigned active site, GPS accuracy <=50m and configured geofence before clock-out.';
- then
-    raise exception 'Invalid shift code' using errcode = '22023';
-  end if;
-
-  update public.attendance_logs
-  set clock_out = now(),
-      out_latitude = p_latitude,
-      out_longitude = p_longitude,
-      out_accuracy_m = p_accuracy_m
-  where employee_id = v_employee.id
-    and location_id = v_location_id
-    and work_date = v_work_date
-    and shift_code = upper(p_shift_code)
-    and clock_in is not null
-    and clock_out is null
-  returning id into v_log_id;
-
-  if v_log_id is null then
-    raise exception 'No open clock-in found for this shift and date'
-      using errcode = 'P0002';
-  end if;
-
-  return v_log_id;
-end;
-$$;
-
-revoke all on function public.distance_meters(double precision,double precision,double precision,double precision) from public, anon, authenticated;
-revoke all on function private.validate_employee_punch_location(double precision,double precision,double precision) from public, anon, authenticated;
-revoke all on function public.attendance_clock_in(double precision,double precision,double precision,text) from public, anon, authenticated;
-revoke all on function public.attendance_clock_out(double precision,double precision,double precision,text) from public, anon, authenticated;
 
 grant execute on function public.attendance_clock_in(double precision,double precision,double precision,text) to authenticated;
 grant execute on function public.attendance_clock_out(double precision,double precision,double precision,text) to authenticated;
