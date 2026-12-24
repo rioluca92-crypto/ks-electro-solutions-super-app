@@ -34,7 +34,7 @@ begin
     raise exception 'Authentication required' using errcode = '42501';
   end if;
 
-  if private.current_app_role() <> 'employee' then
+  if private.current_app_role() is distinct from 'employee' then
     raise exception 'Employee account required' using errcode = '42501';
   end if;
 
