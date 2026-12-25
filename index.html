@@ -19,16 +19,16 @@
       </a>
       <div class="nav-label">WORKSPACE</div>
       <nav class="nav-list" id="sideNav">
-        <button class="nav-item active" data-page="dashboard" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">⌂ <span>Dashboard</span></button>
-        <button class="nav-item" data-page="attendance" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">◷ <span>Attendance</span></button>
-        <button class="nav-item" data-page="employees" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">♙ <span>Employees & HR</span></button>
-        <button class="nav-item" data-page="payroll" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">₹ <span>Payroll</span></button>
-        <button class="nav-item" data-page="projects" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">▦ <span>Projects & Sites</span></button>
-        <button class="nav-item" data-page="materials" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">▤ <span>Materials & Inventory</span></button>
-        <button class="nav-item" data-page="documents" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">▧ <span>Documents & Forms</span></button>
-        <button class="nav-item" data-page="accounts" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">₹ <span>Accounts & Expenses</span></button>
-        <button class="nav-item" data-page="reports" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">▥ <span>Reports & Analytics</span></button>
-        <button class="nav-item" data-page="settings" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)">⚙ <span>Settings & Administration</span></button>
+        <a class="nav-item active" href="#dashboard">⌂ <span>Dashboard</span></a>
+        <a class="nav-item" href="#attendance">◷ <span>Attendance</span></a>
+        <a class="nav-item" href="#employees">♙ <span>Employees & HR</span></a>
+        <a class="nav-item" href="#payroll">₹ <span>Payroll</span></a>
+        <a class="nav-item" href="#projects">▦ <span>Projects & Sites</span></a>
+        <a class="nav-item" href="#materials">▤ <span>Materials & Inventory</span></a>
+        <a class="nav-item" href="#documents">▧ <span>Documents & Forms</span></a>
+        <a class="nav-item" href="#accounts">₹ <span>Accounts & Expenses</span></a>
+        <a class="nav-item" href="#reports">▥ <span>Reports & Analytics</span></a>
+        <a class="nav-item" href="#settings">⚙ <span>Settings & Administration</span></a>
       </nav>
       <div class="sidebar-bottom"><span class="status-dot"></span> New project workspace</div>
     </aside>
@@ -49,12 +49,12 @@
         </div>
         <div class="section-heading"><div><p class="eyebrow">QUICK ACCESS</p><h2>Business modules</h2></div><span class="muted small">Your workspace at a glance</span></div>
         <div class="module-grid">
-          <button class="module-card" data-go="attendance" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)"><span class="module-icon orange">◷</span><strong>Attendance</strong><small>Clock-in, history & site tracking</small><span class="card-arrow">↗</span></button>
-          <button class="module-card" data-go="employees" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)"><span class="module-icon purple">♙</span><strong>Employees & HR</strong><small>People, roles & employee records</small><span class="card-arrow">↗</span></button>
-          <button class="module-card" data-go="payroll" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)"><span class="module-icon green">₹</span><strong>Payroll</strong><small>Salary, payslips & payroll reports</small><span class="card-arrow">↗</span></button>
-          <button class="module-card" data-go="projects" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)"><span class="module-icon blue">▦</span><strong>Projects & Sites</strong><small>Project progress and site operations</small><span class="card-arrow">↗</span></button>
-          <button class="module-card" data-go="materials" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)"><span class="module-icon amber">▤</span><strong>Materials</strong><small>Stock, issue and receiving records</small><span class="card-arrow">↗</span></button>
-          <button class="module-card" data-go="documents" onclick="window.ksNavigate(this.dataset.page||this.dataset.go)"><span class="module-icon pink">▧</span><strong>Documents & Forms</strong><small>Generate and manage company documents</small><span class="card-arrow">↗</span></button>
+          <a class="module-card" href="#attendance"><span class="module-icon orange">◷</span><strong>Attendance</strong><small>Clock-in, history & site tracking</small><span class="card-arrow">↗</span></a>
+          <a class="module-card" href="#employees"><span class="module-icon purple">♙</span><strong>Employees & HR</strong><small>People, roles & employee records</small><span class="card-arrow">↗</span></a>
+          <a class="module-card" href="#payroll"><span class="module-icon green">₹</span><strong>Payroll</strong><small>Salary, payslips & payroll reports</small><span class="card-arrow">↗</span></a>
+          <a class="module-card" href="#projects"><span class="module-icon blue">▦</span><strong>Projects & Sites</strong><small>Project progress and site operations</small><span class="card-arrow">↗</span></a>
+          <a class="module-card" href="#materials"><span class="module-icon amber">▤</span><strong>Materials</strong><small>Stock, issue and receiving records</small><span class="card-arrow">↗</span></a>
+          <a class="module-card" href="#documents"><span class="module-icon pink">▧</span><strong>Documents & Forms</strong><small>Generate and manage company documents</small><span class="card-arrow">↗</span></a>
         </div>
         <div class="notice"><span>✦</span><div><strong>Fresh foundation</strong><p>This is the first visual prototype. Login, database and live business records will be added in later stages.</p></div></div>
       </section>
@@ -63,6 +63,6 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./supabase-config.js"></script>
-  <script src="./app.js?v=12"></script>
+  <script src="./app.js?v=13"></script>
 </body>
 </html>
