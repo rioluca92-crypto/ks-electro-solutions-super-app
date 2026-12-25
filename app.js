@@ -686,12 +686,14 @@ function openPayrollDirect(){
  renderPayroll();
 }
 document.addEventListener("click",e=>{
- const b=e.target.closest('[data-page="payroll"],[data-go="payroll"]');
+ const b=e.target instanceof Element?e.target.closest("[data-page],[data-go]"):null;
  if(!b)return;
- e.preventDefault();e.stopImmediatePropagation();openPayrollDirect();
+ const page=b.dataset.page||b.dataset.go;
+ if(!page)return;
+ e.preventDefault();
+ e.stopImmediatePropagation();
+ showPage(page);
 },true);
-document.getElementById("sideNav").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)showPage(b.dataset.page)});
-document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)showPage(b.dataset.go)});
 document.getElementById("menuToggle").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
 document.getElementById("avatarButton").addEventListener("click",signOutAdmin);
 document.getElementById("year").textContent=new Date().getFullYear();
