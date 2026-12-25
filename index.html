@@ -33,8 +33,13 @@
 <footer>© <span id="year"></span> KS Electro Solutions</footer>
 </main>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="./supabase-config.js"></script>
-<script src="./app.js?v=31"></script>
+<script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+  const root=document.getElementById("pageContent");
+  function load(src,onload,onerror){const x=document.createElement("script");x.src=src;x.onload=onload;x.onerror=onerror;document.body.appendChild(x)}
+  function startApp(){load("./supabase-config.js",function(){load("./app.js?v=32",null,function(){root.innerHTML="<div class=\"panel\"><h2>App files could not load</h2><p>Check your internet connection, then refresh.</p><button class=\"btn\" onclick=\"location.reload()\">Retry</button></div>"});},function(){root.innerHTML="<div class=\"panel\"><h2>Configuration could not load</h2><p>Please refresh when your connection is stable.</p></div>"});}
+  load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",startApp,function(){load("https://unpkg.com/@supabase/supabase-js@2",startApp,function(){root.innerHTML="<div class=\"panel\"><h2>Connection library could not load</h2><p>Allow access to jsDelivr or unpkg, then refresh the app.</p><button class=\"btn\" onclick=\"location.reload()\">Retry</button></div>"});});
+})();
+</script>
 </body></html>
