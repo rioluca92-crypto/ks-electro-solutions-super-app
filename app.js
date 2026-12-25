@@ -313,8 +313,18 @@ async function loadSites(){
  siteRows=data||[];
  document.getElementById("siteCount").textContent=siteRows.length+" registered site"+(siteRows.length===1?"":"s");
  if(!siteRows.length){target.innerHTML='<div class="empty-employees"><strong>No work sites yet</strong><p>Add your first site using the form. Employees cannot punch attendance until an active site is assigned.</p></div>';return;}
- target.innerHTML=siteRows.map(x=>'<article class="site-row"><div class="site-row-top"><div class="site-pin">⌖</div><div class="site-row-info"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.address||"Address not added")+'</small></div><span class="employee-status '+(x.is_active?"active":"inactive")+'">'+(x.is_active?"Active":"Inactive")+'</span></div><div class="site-row-meta"><span>GPS: '+Number(x.latitude).toFixed(6)+', '+Number(x.longitude).toFixed(6)+'</span><strong>'+Number(x.geofence_radius_m)+' m radius</strong></div><div class="site-row-actions"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(x.latitude+","+x.longitude)+'">View map ↗</a><button class="employee-edit" type="button" data-edit-site="'+escapeHtml(x.id)+'">Edit site</button></div></article>').join("");
+ target.innerHTML=siteRows.map(x=>'<article class="site-row"><div class="site-row-top"><div class="site-pin">⌖</div><div class="site-row-info"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.address||"Address not added")+'</small></div><span class="employee-status '+(x.is_active?"active":"inactive")+'">'+(x.is_active?"Active":"Inactive")+'</span></div><div class="site-row-meta"><span>GPS: '+Number(x.latitude).toFixed(6)+', '+Number(x.longitude).toFixed(6)+'</span><strong>'+Number(x.geofence_radius_m)+' m radius</strong></div><div class="site-row-actions"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(x.latitude+","+x.longitude)+'">View map ↗</a><button class="employee-edit" type="button" data-edit-site="'+escapeHtml(x.id)+'">Edit site</button><button class="employee-delete" type="button" data-delete-site="'+escapeHtml(x.id)+'">Delete site</button></div></article>').join("");
  target.querySelectorAll("[data-edit-site]").forEach(b=>b.addEventListener("click",()=>editSite(b.dataset.editSite)));
+ target.querySelectorAll("[data-delete-site]").forEach(b=>b.addEventListener("click",()=>deleteSite(b.dataset.deleteSite)));
+}
+async function deleteSite(id){
+ const site=siteRows.find(row=>row.id===id);if(!site)return;
+ if(!confirm('Delete the work site "'+site.name+'"? This cannot be undone. Existing attendance records will not be deleted.'))return;
+ const {data,error}=await window.ksSupabase.from("locations").delete().eq("id",id).select("id").maybeSingle();
+ if(error){setNotice("Could not delete site: "+error.message+" If attendance or employee records use this site, deactivate it instead.","error");return;}
+ if(!data){setNotice("Site was not deleted. Check your Admin permissions.","error");return;}
+ setNotice("Site deleted successfully.","success");
+ await loadSites();
 }
 function clearSiteForm(){
  const form=document.getElementById("siteForm");if(!form)return;
