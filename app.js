@@ -18,7 +18,7 @@ function area(label,name,rows=3){return '<div class="field"><label>'+label+'</la
 function btn(t,cls="btn",type="submit"){return '<button class="'+cls+'" type="'+type+'">'+t+'</button>'}
 function panel(title,body,tools=""){return '<section class="panel"><div class="panel-head"><h2 class="section-title">'+title+'</h2>'+tools+'</div>'+body+'</section>'}
 function table(headers,rows){return '<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join("")+'</tr></thead><tbody>'+(rows.length?rows.join(""):'<tr><td colspan="'+headers.length+'" class="muted">No records found.</td></tr>')+'</tbody></table></div>'}
-function csv(name,rows){let text=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");let a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+text],{type:"text/csv"}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function csv(name,rows){let text=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");let a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+text],{type:"text/csv"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 async function get(table,cols="*",filters=[],order=null){let q=db.from(table).select(cols);filters.forEach(([c,op,v])=>q=q[op](c,v));if(order)q=q.order(order[0],{ascending:order[1]??false});let {data,error}=await q;if(error)throw error;return data||[]}
 async function insert(table,values){let {error}=await db.from(table).insert(values);if(error)throw error}
 async function update(table,id,values){let {error}=await db.from(table).update(values).eq("id",id);if(error)throw error}
