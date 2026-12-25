@@ -685,6 +685,7 @@ function openPayrollDirect(){
  location.hash="payroll";
  renderPayroll();
 }
+window.addEventListener("hashchange",()=>{const page=location.hash.replace(/^#/,"").toLowerCase();if(pageNames[page]&&currentAdmin)showPage(page);});
 window.ksNavigate=function(page){
  try{showPage(page);}
  catch(err){console.error("KS navigation error:",err);contentRoot.innerHTML='<div class="notice"><strong>Could not open '+escapeHtml(pageNames[page]||page)+'</strong><p>'+escapeHtml(err?.message||err)+'</p><button class="primary-button" onclick="location.reload()">Reload app</button></div>';}
