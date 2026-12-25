@@ -43,3 +43,12 @@
 .employee-attendance-row strong{font:800 11px Manrope;color:var(--ink)}
 .employee-attendance-row small{font-size:9px;color:#8b818e;margin-top:5px;text-transform:capitalize}
 @media(max-width:520px){.employee-attendance-row{grid-template-columns:1fr;gap:6px}.employee-punch-actions button{flex:1}}
+
+/* Private selfie capture */
+.employee-selfie-box{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.employee-selfie-box>div:first-child strong,.employee-selfie-box>div:first-child small{display:block}
+.employee-selfie-box>div:first-child strong{font:800 12px Manrope;color:var(--ink)}
+.employee-selfie-box>div:first-child small{font-size:10px;color:#8b818e;margin-top:4px}
+.employee-selfie-preview{grid-column:1/-1;display:flex;align-items:center;gap:12px;font-size:10px;color:#776d7a}
+.employee-selfie-preview img{width:76px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+@media(max-width:520px){.employee-selfie-box{grid-template-columns:1fr}.employee-selfie-box button{width:100%}}
