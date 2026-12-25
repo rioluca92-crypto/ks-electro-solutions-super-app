@@ -220,6 +220,7 @@ function showPage(page){
  location.hash=page;
  if(page==="attendance"){renderAttendance();return;}
  if(page==="employees"){renderEmployees();return;}
+ if(page==="payroll"){renderPayroll();return;}
  if(page==="projects"){renderProjects();return;}
  const descriptions={employees:"Employee profiles, roles, onboarding and HR records.",payroll:"Salary structures, overtime, payslips and payroll summaries.",projects:"Project details, site assignments, progress and work records.",materials:"Material stock, handover, receiving, issue and return records.",documents:"Create editable company-branded documents and export them as PDF.",accounts:"Quotations, bills, receipts, expenses and payment tracking.",reports:"Operational summaries, attendance reports and business analytics."};
  contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS</p><h1>'+name+'</h1><p class="muted">'+descriptions[page]+'</p></div><span class="date-chip">Planned module</span></div><div class="notice"><span>✦</span><div><strong>Development roadmap</strong><p>This module will be implemented and tested in a later phase. No live records are connected yet.</p></div></div><button class="primary-button" style="margin-top:18px" id="backHome">← Back to dashboard</button>';
@@ -227,6 +228,53 @@ function showPage(page){
 }
 
 let employeeRows=[],locationRows=[];
+let payrollRows=[];
+function currentPayrollMonth(){
+ const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+}
+function monthBounds(month){
+ const [y,m]=month.split("-").map(Number);
+ return {start:month+"-01",end:new Date(y,m,0).toISOString().slice(0,10),days:new Date(y,m,0).getDate()};
+}
+async function renderPayroll(){
+ const month=currentPayrollMonth();
+ contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">PEOPLE & FINANCE</p><h1>Payroll</h1><p class="muted">Monthly salary register and attendance-linked paid-day summary.</p></div><span class="date-chip">Live preview</span></div><section class="attendance-panel"><div class="panel-heading"><div><span class="panel-icon">₹</span><div><strong>Monthly payroll register</strong><small>No absent-day salary deduction is applied.</small></div></div><button class="refresh-button" id="payrollRefresh">↻ Refresh</button></div><div class="employee-form"><label for="payrollMonth">Payroll month</label><input id="payrollMonth" type="month" value="'+month+'"><p class="auth-message" id="payrollNotice" aria-live="polite">Loading payroll records…</p></div><div id="payrollSummary" class="module-grid"></div><div id="payrollTable" class="employee-list"><div class="metric-loading">Loading payroll…</div></div><div class="employee-actions"><button class="primary-button" id="payrollCsv">Export payroll CSV</button></div></section><div class="notice"><span>i</span><div><strong>Calculation policy</strong><p>Monthly gross salary is paid in full with no absence deduction. Paid days are shown as Present + Half-days (0.5) + Holidays + Sundays, counting each date once. PF/ESI are shown as employee settings only; statutory amounts and overtime will be added after rates and shift rules are configured.</p></div></div>';
+ document.getElementById("payrollRefresh").onclick=loadPayroll;
+ document.getElementById("payrollMonth").onchange=loadPayroll;
+ document.getElementById("payrollCsv").onclick=exportPayrollCsv;
+ await loadPayroll();
+}
+async function loadPayroll(){
+ const month=document.getElementById("payrollMonth")?.value||currentPayrollMonth();
+ const {start,end,days}=monthBounds(month);
+ const notice=document.getElementById("payrollNotice"),table=document.getElementById("payrollTable");
+ notice.textContent="Loading employee and attendance data…";table.innerHTML='<div class="metric-loading">Loading payroll…</div>';
+ const [emp,logs]=await Promise.all([
+  window.ksSupabase.from("employees").select("id,employee_code,full_name,designation,employment_status,monthly_salary,basic_salary,hra,other_allowances,pf_enabled,esi_enabled,overtime_rate").neq("employment_status","left").order("full_name"),
+  window.ksSupabase.from("attendance_logs").select("employee_id,work_date,status,total_minutes").gte("work_date",start).lte("work_date",end)
+ ]);
+ if(emp.error||logs.error){notice.textContent="Could not load payroll: "+(emp.error||logs.error).message;notice.className="auth-message error";table.innerHTML="";payrollRows=[];return;}
+ const sundays=new Set();for(let d=1;d<=days;d++){const dt=new Date(start+"T12:00:00");dt.setDate(d);if(dt.getDay()===0)sundays.add(dt.toISOString().slice(0,10));}
+ const byEmployee=new Map();
+ for(const log of logs.data||[]){if(!byEmployee.has(log.employee_id))byEmployee.set(log.employee_id,[]);byEmployee.get(log.employee_id).push(log);}
+ payrollRows=(emp.data||[]).map(e=>{
+  const records=byEmployee.get(e.id)||[],paid=new Set(sundays),present=records.filter(x=>x.status==="present").length,half=records.filter(x=>x.status==="half_day").length,holidays=records.filter(x=>x.status==="holiday").length;
+  records.forEach(x=>{if(x.status==="present"||x.status==="holiday")paid.add(x.work_date);if(x.status==="half_day")paid.add("HALF:"+x.work_date);});
+  const paidDays=Math.min(days,Array.from(paid).filter(x=>!x.startsWith("HALF:")).length+half*.5);
+  const gross=Number(e.monthly_salary??(Number(e.basic_salary||0)+Number(e.hra||0)+Number(e.other_allowances||0)));
+  return {...e,present,half,holidays,paidDays,gross,otMinutes:records.reduce((n,x)=>n+Math.max(0,Number(x.total_minutes||0)),0)};
+ });
+ const total=payrollRows.reduce((n,x)=>n+x.gross,0);
+ document.getElementById("payrollSummary").innerHTML='<div class="metric-card"><span>Employees</span><strong>'+payrollRows.length+'</strong></div><div class="metric-card"><span>Monthly gross</span><strong>₹'+total.toLocaleString("en-IN",{maximumFractionDigits:2})+'</strong></div><div class="metric-card"><span>Attendance entries</span><strong>'+(logs.data||[]).length+'</strong></div>';
+ table.innerHTML=payrollRows.length?'<div class="table-wrap"><table class="data-table"><thead><tr><th>Employee</th><th>Present</th><th>Half</th><th>Holiday</th><th>Paid days</th><th>Monthly gross</th><th>PF/ESI</th></tr></thead><tbody>'+payrollRows.map(x=>'<tr><td><strong>'+escapeHtml(x.full_name)+'</strong><small>'+escapeHtml(x.employee_code)+'</small></td><td>'+x.present+'</td><td>'+x.half+'</td><td>'+x.holidays+'</td><td>'+x.paidDays+'</td><td>₹'+x.gross.toLocaleString("en-IN",{maximumFractionDigits:2})+'</td><td>'+(x.pf_enabled?"PF ":"")+(x.esi_enabled?"ESI":"")||"—"+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty-employees"><strong>No employees found</strong><p>Add employees in Employees & HR to prepare payroll.</p></div>';
+ notice.textContent="Preview for "+month+". No payroll has been finalized or paid.";notice.className="auth-message";
+}
+function exportPayrollCsv(){
+ if(!payrollRows.length){setNotice("No payroll rows to export.","error");return;}
+ const rows=[["Employee Code","Employee Name","Designation","Present Days","Half Days","Holidays","Paid Days","Monthly Gross INR","PF Applicable","ESI Applicable"],...payrollRows.map(x=>[x.employee_code,x.full_name,x.designation||"",x.present,x.half,x.holidays,x.paidDays,x.gross,x.pf_enabled?"Yes":"No",x.esi_enabled?"Yes":"No"])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="KS-Payroll-"+(document.getElementById("payrollMonth")?.value||"month")+".csv";a.click();URL.revokeObjectURL(url);
+}
 async function renderEmployees(){
  contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">PEOPLE OPERATIONS</p><h1>Employees & HR</h1><p class="muted">Create and maintain employee master records.</p></div><span class="date-chip">Live database</span></div><div class="employee-layout"><section class="attendance-panel"><div class="panel-heading"><div><span class="panel-icon">♙</span><div><strong id="employeeFormTitle">Add employee</strong><small>Basic employee master information</small></div></div></div><form id="employeeForm" class="employee-form"><input type="hidden" id="employeeId"><label>Employee code *</label><input id="employeeCode" required maxlength="30" placeholder="e.g. KS001"><label>Full name *</label><input id="employeeName" required maxlength="120" placeholder="Employee full name"><label>Phone</label><input id="employeePhone" inputmode="tel" maxlength="20" placeholder="Phone number"><label>Login email</label><input id="employeeEmail" type="email" maxlength="254" placeholder="employee@example.com"><label>Designation</label><input id="employeeDesignation" maxlength="100" placeholder="e.g. Electrician"><label>Gender</label><select id="employeeGender"><option value="">Select gender</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select><label>Monthly salary (₹)</label><input id="employeeMonthlySalary" type="number" min="0" step="0.01" placeholder="Monthly gross salary"><label>Basic salary (₹)</label><input id="employeeBasicSalary" type="number" min="0" step="0.01" placeholder="Basic component"><label>HRA (₹)</label><input id="employeeHra" type="number" min="0" step="0.01" value="0"><label>Other allowances (₹)</label><input id="employeeAllowances" type="number" min="0" step="0.01" value="0"><label>Overtime rate (₹/hour)</label><input id="employeeOvertimeRate" type="number" min="0" step="0.01" value="0"><label class="site-active-toggle"><input id="employeePf" type="checkbox"><span><strong>PF applicable</strong></span></label><label class="site-active-toggle"><input id="employeeEsi" type="checkbox"><span><strong>ESI applicable</strong></span></label><label>Assigned site</label><select id="employeeLocation"><option value="">Not assigned</option></select><label>Joining date</label><input id="employeeJoining" type="date"><label>Employment status</label><select id="employeeStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="left">Left</option></select><div class="employee-actions"><button class="primary-button" id="employeeSave" type="submit">Save employee</button><button class="refresh-button" type="button" id="employeeCancel">Clear</button><button class="refresh-button" type="button" id="employeeInvite" disabled>Invite employee</button></div><p class="auth-message" id="employeeNotice" aria-live="polite"></p></form></section><section class="attendance-panel employee-list-panel"><div class="panel-heading"><div><span class="panel-icon">▤</span><div><strong>Employee directory</strong><small id="employeeCount">Loading records…</small></div></div><button class="refresh-button" id="employeeRefresh">↻ Refresh</button></div><input class="employee-search" id="employeeSearch" placeholder="Search code, name, phone or designation"><div id="employeeList" class="employee-list"><div class="metric-loading">Loading employees…</div></div></section></div><div class="notice"><span>i</span><div><strong>Employee login is a separate step</strong><p>Add the employee email, save the HR record, then select Edit and send a secure invitation. Employees set their own passwords privately.</p></div></div>';
  document.getElementById("employeeForm").addEventListener("submit",saveEmployee);
