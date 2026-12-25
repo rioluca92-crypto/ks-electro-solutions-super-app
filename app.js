@@ -42,7 +42,7 @@ async function loadSignedInUser(user){
   showPage("dashboard");return;
  }
  if(profile.role==="employee"){
-  const {data:employee,error:employeeError}=await window.ksSupabase.from("employees").select("id,employee_code,full_name,designation,phone,email,employment_status,assigned_location_id,locations(name)").eq("user_id",user.id).maybeSingle();
+  const {data:employee,error:employeeError}=await window.ksSupabase.from("employees").select("id,user_id,employee_code,full_name,designation,phone,email,employment_status,assigned_location_id,locations(name)").eq("user_id",user.id).maybeSingle();
   if(employeeError||!employee||employee.employment_status!=="active"){
    await window.ksSupabase.auth.signOut();currentAdmin=null;currentEmployee=null;
    renderSignIn(employeeError?"Could not load employee profile: "+employeeError.message:"No active employee record is linked to this login. Contact your Admin.");return;
@@ -57,14 +57,18 @@ async function loadSignedInUser(user){
 }
 let employeeAttendanceRows=[];
 let employeeAttendanceBusy=false;
+let employeeSelfieBlob=null;
+let employeeSelfiePreviewUrl=null;
 async function renderEmployeeDashboard(){
  const e=currentEmployee;if(!e)return;
  document.getElementById("pageCrumb").textContent="/ Employee dashboard";
  document.getElementById("sideNav").hidden=true;
- contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS · EMPLOYEE PORTAL</p><h1>Welcome, '+escapeHtml(e.full_name)+'</h1><p class="muted">Your personal work dashboard.</p></div><span class="date-chip">Employee</span></div><div class="employee-hero"><div><span class="hero-kicker">MY WORKSPACE</span><h2>'+escapeHtml(e.employee_code)+'</h2><p>'+escapeHtml(e.designation||"Team member")+'</p></div><span class="employee-hero-mark">KS</span></div><div class="employee-summary-grid"><article><small>EMPLOYEE CODE</small><strong>'+escapeHtml(e.employee_code)+'</strong></article><article><small>ASSIGNED SITE</small><strong>'+escapeHtml(e.locations?.name||"Not assigned")+'</strong></article><article><small>ACCOUNT STATUS</small><strong>Active</strong></article></div><section class="attendance-panel employee-punch-panel"><div class="panel-heading"><div><span class="panel-icon">⌖</span><div><strong>My Attendance</strong><small>GPS-verified site punch · Asia/Kolkata</small></div></div><span class="status-pill pending" id="employeePunchState">Loading</span></div><div class="employee-gps-reading" id="employeeGpsReading">GPS has not been checked. Allow location access when prompted.</div><div class="employee-punch-actions"><button class="primary-button" id="employeeClockIn" '+(!e.assigned_location_id?'disabled':'')+'>Clock In</button><button class="punch-button secondary" id="employeeClockOut" disabled>Clock Out</button><button class="refresh-button" id="employeeGpsCheck">Check GPS</button></div><p class="disabled-note" id="employeePunchNotice">Server verifies GPS accuracy (maximum 50 m) and distance from your assigned site geofence. Selfie verification is not yet connected; this is an attendance test stage.</p></section><section class="attendance-panel employee-history-panel"><div class="panel-heading"><div><span class="panel-icon">▤</span><div><strong>My Attendance History</strong><small>Latest 30 attendance records</small></div></div><button class="refresh-button" id="employeeHistoryRefresh">↻ Refresh</button></div><div id="employeeAttendanceHistory" class="employee-attendance-history">Loading attendance history…</div></section><div class="notice"><span>✓</span><div><strong>Signed in securely</strong><p>'+escapeHtml(e.email||"")+' · Your employee account can only access its own permitted records.</p></div></div>';
+ contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS · EMPLOYEE PORTAL</p><h1>Welcome, '+escapeHtml(e.full_name)+'</h1><p class="muted">Your personal work dashboard.</p></div><span class="date-chip">Employee</span></div><div class="employee-hero"><div><span class="hero-kicker">MY WORKSPACE</span><h2>'+escapeHtml(e.employee_code)+'</h2><p>'+escapeHtml(e.designation||"Team member")+'</p></div><span class="employee-hero-mark">KS</span></div><div class="employee-summary-grid"><article><small>EMPLOYEE CODE</small><strong>'+escapeHtml(e.employee_code)+'</strong></article><article><small>ASSIGNED SITE</small><strong>'+escapeHtml(e.locations?.name||"Not assigned")+'</strong></article><article><small>ACCOUNT STATUS</small><strong>Active</strong></article></div><section class="attendance-panel employee-punch-panel"><div class="panel-heading"><div><span class="panel-icon">⌖</span><div><strong>My Attendance</strong><small>GPS-verified site punch · Asia/Kolkata</small></div></div><span class="status-pill pending" id="employeePunchState">Loading</span></div><div class="employee-gps-reading" id="employeeGpsReading">GPS has not been checked. Allow location access when prompted.</div><div class="employee-selfie-box"><div><strong>Selfie verification</strong><small>Required for every clock-in and clock-out.</small></div><input id="employeeSelfieInput" type="file" accept="image/*" capture="user" hidden><button class="refresh-button" type="button" id="employeeSelfieCapture">Take selfie · Front camera</button><div class="employee-selfie-preview"><img id="employeeSelfiePreview" alt="Attendance selfie preview" hidden><span id="employeeSelfieStatus">No selfie captured yet.</span></div></div><div class="employee-punch-actions"><button class="primary-button" id="employeeClockIn" '+(!e.assigned_location_id?'disabled':'')+'>Clock In</button><button class="punch-button secondary" id="employeeClockOut" disabled>Clock Out</button><button class="refresh-button" id="employeeGpsCheck">Check GPS</button></div><p class="disabled-note" id="employeePunchNotice">Server verifies GPS accuracy (maximum 50 m) and distance from your assigned site geofence. Selfie verification is not yet connected; this is an attendance test stage.</p></section><section class="attendance-panel employee-history-panel"><div class="panel-heading"><div><span class="panel-icon">▤</span><div><strong>My Attendance History</strong><small>Latest 30 attendance records</small></div></div><button class="refresh-button" id="employeeHistoryRefresh">↻ Refresh</button></div><div id="employeeAttendanceHistory" class="employee-attendance-history">Loading attendance history…</div></section><div class="notice"><span>✓</span><div><strong>Signed in securely</strong><p>'+escapeHtml(e.email||"")+' · Your employee account can only access its own permitted records.</p></div></div>';
  document.getElementById("employeeClockIn").addEventListener("click",()=>submitEmployeePunch("in"));
  document.getElementById("employeeClockOut").addEventListener("click",()=>submitEmployeePunch("out"));
  document.getElementById("employeeGpsCheck").addEventListener("click",()=>readEmployeeGps(false));
+ document.getElementById("employeeSelfieCapture").addEventListener("click",()=>document.getElementById("employeeSelfieInput").click());
+ document.getElementById("employeeSelfieInput").addEventListener("change",handleEmployeeSelfieSelection);
  document.getElementById("employeeHistoryRefresh").addEventListener("click",loadEmployeeAttendance);
  await loadEmployeeAttendance();
 }
@@ -114,8 +118,35 @@ async function readEmployeeGps(showNotice=true){
  }catch(err){reading.textContent=err.message;if(showNotice)document.getElementById("employeePunchNotice").textContent=err.message;return null;}
  finally{if(button){button.disabled=false;button.textContent="Check GPS";}}
 }
+async function handleEmployeeSelfieSelection(event){
+ const file=event.target.files?.[0];event.target.value="";if(!file)return;
+ const status=document.getElementById("employeeSelfieStatus");
+ try{
+  if(!file.type.startsWith("image/"))throw new Error("Please choose an image from the camera.");
+  if(!window.createImageBitmap)throw new Error("This browser cannot process the selfie. Please update Chrome.");
+  const bitmap=await createImageBitmap(file);
+  const scale=Math.min(1,960/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.78));
+  if(!blob)throw new Error("Could not prepare the selfie image.");
+  if(blob.size>1500000)throw new Error("Selfie is too large. Please take another photo.");
+  employeeSelfieBlob=blob;
+  if(employeeSelfiePreviewUrl)URL.revokeObjectURL(employeeSelfiePreviewUrl);
+  employeeSelfiePreviewUrl=URL.createObjectURL(blob);
+  const preview=document.getElementById("employeeSelfiePreview");preview.src=employeeSelfiePreviewUrl;preview.hidden=false;
+  if(status)status.textContent="Selfie ready · "+Math.round(blob.size/1024)+" KB · JPEG";
+ }catch(err){employeeSelfieBlob=null;if(status)status.textContent=err.message;}
+}
+function clearEmployeeSelfie(){
+ employeeSelfieBlob=null;
+ if(employeeSelfiePreviewUrl){URL.revokeObjectURL(employeeSelfiePreviewUrl);employeeSelfiePreviewUrl=null;}
+ const preview=document.getElementById("employeeSelfiePreview");if(preview){preview.removeAttribute("src");preview.hidden=true;}
+ const status=document.getElementById("employeeSelfieStatus");if(status)status.textContent="No selfie captured yet.";
+}
 async function submitEmployeePunch(direction){
  if(employeeAttendanceBusy||!currentEmployee?.assigned_location_id)return;
+ if(!employeeSelfieBlob){const n=document.getElementById("employeePunchNotice");if(n)n.textContent="Take a selfie first. A selfie is required for each attendance punch.";return;}
  employeeAttendanceBusy=true;
  const inButton=document.getElementById("employeeClockIn"),outButton=document.getElementById("employeeClockOut"),notice=document.getElementById("employeePunchNotice");
  if(inButton)inButton.disabled=true;if(outButton)outButton.disabled=true;
@@ -125,9 +156,14 @@ async function submitEmployeePunch(direction){
   const reading=document.getElementById("employeeGpsReading");
   if(reading)reading.textContent="GPS position · "+pos.latitude.toFixed(6)+", "+pos.longitude.toFixed(6)+" · accuracy ±"+Math.round(pos.accuracy)+" m";
   if(pos.accuracy>50)throw new Error("GPS accuracy is ±"+Math.round(pos.accuracy)+" m. Maximum allowed is 50 m. Try again in an open area.");
-  const {data,error}=await window.ksSupabase.rpc(direction==="in"?"attendance_clock_in":"attendance_clock_out",{p_latitude:pos.latitude,p_longitude:pos.longitude,p_accuracy_m:pos.accuracy,p_shift_code:"GENERAL"});
+  const selfieId=crypto.randomUUID();
+  const selfiePath=currentEmployee.user_id+"/"+selfieId+(direction==="in"?"-in.jpg":"-out.jpg");
+  const {error:uploadError}=await window.ksSupabase.storage.from("attendance-selfies").upload(selfiePath,employeeSelfieBlob,{contentType:"image/jpeg",cacheControl:"3600",upsert:false});
+  if(uploadError)throw new Error("Selfie upload failed: "+uploadError.message);
+  const {data,error}=await window.ksSupabase.rpc(direction==="in"?"attendance_clock_in":"attendance_clock_out",{p_latitude:pos.latitude,p_longitude:pos.longitude,p_accuracy_m:pos.accuracy,p_selfie_path:selfiePath,p_shift_code:"GENERAL"});
   if(error)throw new Error(error.message);
-  if(notice)notice.textContent=(direction==="in"?"Clock-in":"Clock-out")+" saved securely. Attendance reference: "+String(data||"saved").slice(0,12);
+  if(notice)notice.textContent=(direction==="in"?"Clock-in":"Clock-out")+" saved with GPS and private selfie verification. Attendance reference: "+String(data||"saved").slice(0,12);
+  clearEmployeeSelfie();
   await loadEmployeeAttendance();
  }catch(err){if(notice)notice.textContent="Attendance not saved: "+err.message;}
  finally{
