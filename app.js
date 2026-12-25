@@ -55,10 +55,70 @@ function showPage(page){
  if(page==="dashboard"){location.hash="";renderDashboard();return;}
  location.hash=page;
  if(page==="attendance"){renderAttendance();return;}
+ if(page==="employees"){renderEmployees();return;}
  const descriptions={employees:"Employee profiles, roles, onboarding and HR records.",payroll:"Salary structures, overtime, payslips and payroll summaries.",projects:"Project details, site assignments, progress and work records.",materials:"Material stock, handover, receiving, issue and return records.",documents:"Create editable company-branded documents and export them as PDF.",accounts:"Quotations, bills, receipts, expenses and payment tracking.",reports:"Operational summaries, attendance reports and business analytics."};
  contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS</p><h1>'+name+'</h1><p class="muted">'+descriptions[page]+'</p></div><span class="date-chip">Planned module</span></div><div class="notice"><span>✦</span><div><strong>Development roadmap</strong><p>This module will be implemented and tested in a later phase. No live records are connected yet.</p></div></div><button class="primary-button" style="margin-top:18px" id="backHome">← Back to dashboard</button>';
  document.getElementById("backHome").onclick=()=>showPage("dashboard");
 }
+
+let employeeRows=[],locationRows=[];
+async function renderEmployees(){
+ contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">PEOPLE OPERATIONS</p><h1>Employees & HR</h1><p class="muted">Create and maintain employee master records.</p></div><span class="date-chip">Live database</span></div><div class="employee-layout"><section class="attendance-panel"><div class="panel-heading"><div><span class="panel-icon">♙</span><div><strong id="employeeFormTitle">Add employee</strong><small>Basic employee master information</small></div></div></div><form id="employeeForm" class="employee-form"><input type="hidden" id="employeeId"><label>Employee code *</label><input id="employeeCode" required maxlength="30" placeholder="e.g. KS001"><label>Full name *</label><input id="employeeName" required maxlength="120" placeholder="Employee full name"><label>Phone</label><input id="employeePhone" inputmode="tel" maxlength="20" placeholder="Phone number"><label>Designation</label><input id="employeeDesignation" maxlength="100" placeholder="e.g. Electrician"><label>Assigned site</label><select id="employeeLocation"><option value="">Not assigned</option></select><label>Joining date</label><input id="employeeJoining" type="date"><label>Employment status</label><select id="employeeStatus"><option value="active">Active</option><option value="inactive">Inactive</option><option value="left">Left</option></select><div class="employee-actions"><button class="primary-button" id="employeeSave" type="submit">Save employee</button><button class="refresh-button" type="button" id="employeeCancel">Clear</button></div><p class="auth-message" id="employeeNotice" aria-live="polite"></p></form></section><section class="attendance-panel employee-list-panel"><div class="panel-heading"><div><span class="panel-icon">▤</span><div><strong>Employee directory</strong><small id="employeeCount">Loading records…</small></div></div><button class="refresh-button" id="employeeRefresh">↻ Refresh</button></div><input class="employee-search" id="employeeSearch" placeholder="Search code, name, phone or designation"><div id="employeeList" class="employee-list"><div class="metric-loading">Loading employees…</div></div></section></div><div class="notice"><span>i</span><div><strong>Employee login is a separate step</strong><p>This form creates the employee's HR record only. It does not create an Auth login or PIN. Employee access will be added with the secure onboarding flow.</p></div></div>';
+ document.getElementById("employeeForm").addEventListener("submit",saveEmployee);
+ document.getElementById("employeeCancel").addEventListener("click",clearEmployeeForm);
+ document.getElementById("employeeRefresh").addEventListener("click",loadEmployees);
+ document.getElementById("employeeSearch").addEventListener("input",e=>paintEmployeeList(e.target.value));
+ await Promise.all([loadEmployeeLocations(),loadEmployees()]);
+}
+async function loadEmployeeLocations(){
+ const select=document.getElementById("employeeLocation");
+ const {data,error}=await window.ksSupabase.from("locations").select("id,name").eq("is_active",true).order("name");
+ if(error){employeeLocationError=error.message;return;}
+ locationRows=data||[];
+ select.innerHTML='<option value="">Not assigned</option>'+locationRows.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join("");
+}
+let employeeLocationError="";
+async function loadEmployees(){
+ const target=document.getElementById("employeeList");if(!target)return;
+ target.innerHTML='<div class="metric-loading">Loading employees…</div>';
+ const {data,error}=await window.ksSupabase.from("employees").select("id,employee_code,full_name,phone,designation,assigned_location_id,joining_date,employment_status,locations(name)").order("full_name");
+ if(error){target.innerHTML='<p class="auth-message error">Could not load employee records: '+escapeHtml(error.message)+'</p>';document.getElementById("employeeCount").textContent="Access error";return;}
+ employeeRows=data||[];
+ document.getElementById("employeeCount").textContent=employeeRows.length+" employee record"+(employeeRows.length===1?"":"s");
+ paintEmployeeList(document.getElementById("employeeSearch")?.value||"");
+}
+function paintEmployeeList(search=""){
+ const target=document.getElementById("employeeList");if(!target)return;
+ const q=search.trim().toLowerCase();
+ const rows=employeeRows.filter(x=>[x.employee_code,x.full_name,x.phone,x.designation].some(v=>String(v||"").toLowerCase().includes(q)));
+ if(!rows.length){target.innerHTML='<div class="empty-employees"><strong>No employees found</strong><p>Use Add employee to create the first employee record.</p></div>';return;}
+ target.innerHTML=rows.map(x=>'<article class="employee-row"><div class="employee-initial">'+escapeHtml((x.full_name||"?").trim().slice(0,1).toUpperCase())+'</div><div class="employee-info"><strong>'+escapeHtml(x.full_name)+'</strong><small>'+escapeHtml(x.employee_code)+' · '+escapeHtml(x.designation||"No designation")+'</small><small>'+escapeHtml(x.locations?.name||"No site assigned")+' · '+escapeHtml(x.phone||"No phone")+'</small></div><span class="employee-status '+escapeHtml(x.employment_status)+'">'+escapeHtml(x.employment_status)+'</span><button class="employee-edit" data-edit-employee="'+escapeHtml(x.id)+'" type="button">Edit</button></article>').join("");
+ target.querySelectorAll("[data-edit-employee]").forEach(b=>b.addEventListener("click",()=>editEmployee(b.dataset.editEmployee)));
+}
+function clearEmployeeForm(){
+ const form=document.getElementById("employeeForm");if(!form)return;
+ form.reset();document.getElementById("employeeId").value="";document.getElementById("employeeFormTitle").textContent="Add employee";document.getElementById("employeeSave").textContent="Save employee";document.getElementById("employeeNotice").textContent="";
+}
+function editEmployee(id){
+ const x=employeeRows.find(row=>row.id===id);if(!x)return;
+ document.getElementById("employeeId").value=x.id;document.getElementById("employeeCode").value=x.employee_code;document.getElementById("employeeName").value=x.full_name;document.getElementById("employeePhone").value=x.phone||"";document.getElementById("employeeDesignation").value=x.designation||"";document.getElementById("employeeLocation").value=x.assigned_location_id||"";document.getElementById("employeeJoining").value=x.joining_date||"";document.getElementById("employeeStatus").value=x.employment_status||"active";document.getElementById("employeeFormTitle").textContent="Edit employee";document.getElementById("employeeSave").textContent="Update employee";
+ document.getElementById("employeeFormTitle").scrollIntoView({behavior:"smooth",block:"center"});
+}
+async function saveEmployee(event){
+ event.preventDefault();
+ const btn=document.getElementById("employeeSave"),notice=document.getElementById("employeeNotice");
+ const id=document.getElementById("employeeId").value;
+ const payload={employee_code:document.getElementById("employeeCode").value.trim(),full_name:document.getElementById("employeeName").value.trim(),phone:document.getElementById("employeePhone").value.trim()||null,designation:document.getElementById("employeeDesignation").value.trim()||null,assigned_location_id:document.getElementById("employeeLocation").value||null,joining_date:document.getElementById("employeeJoining").value||null,employment_status:document.getElementById("employeeStatus").value};
+ if(!payload.employee_code||!payload.full_name){notice.textContent="Employee code and full name are required.";return;}
+ btn.disabled=true;btn.textContent="Saving…";notice.textContent="";
+ const result=id?await window.ksSupabase.from("employees").update(payload).eq("id",id).select("id").maybeSingle():await window.ksSupabase.from("employees").insert(payload).select("id").maybeSingle();
+ btn.disabled=false;btn.textContent=id?"Update employee":"Save employee";
+ if(result.error){notice.textContent="Save failed: "+result.error.message;notice.className="auth-message error";return;}
+ if(!result.data){notice.textContent="No record was changed. Check Admin permissions and try again.";notice.className="auth-message error";return;}
+ notice.textContent=id?"Employee updated successfully.":"Employee record created successfully.";notice.className="auth-message";
+ clearEmployeeForm();await loadEmployees();
+}
+
 function metricCard(label,value,caption,icon){return '<article class="admin-metric"><span class="metric-icon">'+icon+'</span><div><small>'+label+'</small><strong>'+value+'</strong><span>'+caption+'</span></div></article>';}
 async function fetchCount(query){
  const {count,error}=await query;
