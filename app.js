@@ -211,6 +211,7 @@ async function signOutAdmin(){
  renderSignIn("You have signed out.");
 }
 function showPage(page){
+ page=String(page||"").trim().toLowerCase();
  if(!currentAdmin){renderSignIn();return;}
  const name=pageNames[page]||"Dashboard";
  document.getElementById("pageCrumb").textContent="/ "+name;
