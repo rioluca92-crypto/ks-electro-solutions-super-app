@@ -12,8 +12,37 @@ function renderSignIn(message="Sign in with your company email and password."){
  document.getElementById("pageCrumb").textContent="/ Sign in";
  document.getElementById("sideNav").hidden=true;
  document.getElementById("avatarButton").textContent="KS";
- contentRoot.innerHTML='<div class="auth-wrap"><div class="auth-card"><div class="auth-brand"><span class="brand-mark">KS</span><div><strong>KS ELECTRO SOLUTIONS</strong><small>SUPER APP ADMINISTRATION</small></div></div><p class="eyebrow">SECURE WORKSPACE</p><h1>Sign in</h1><p class="muted">Use the email invitation sent by your company Admin.</p><form id="adminLoginForm" class="auth-form"><label for="adminEmail">Company email</label><input id="adminEmail" type="email" autocomplete="username" value="kselectrosolutions@gmail.com" required><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="primary-button" id="adminLoginButton" type="submit">Sign in securely →</button><div id="appNotice" class="auth-message">'+escapeHtml(message)+'</div></form><p class="auth-footnote">Only an active Admin profile can access this dashboard. Your password is checked by Supabase Auth and is never stored in this app.</p></div></div>';
+ contentRoot.innerHTML='<div class="auth-wrap"><div class="auth-card"><div class="auth-brand"><span class="brand-mark">KS</span><div><strong>KS ELECTRO SOLUTIONS</strong><small>SUPER APP ADMINISTRATION</small></div></div><p class="eyebrow">SECURE WORKSPACE</p><h1>Sign in</h1><p class="muted">Use your company email and password.</p><form id="adminLoginForm" class="auth-form"><label for="adminEmail">Company email</label><input id="adminEmail" type="email" autocomplete="username" value="kselectrosolutions@gmail.com" required><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="primary-button" id="adminLoginButton" type="submit">Sign in securely →</button><button class="auth-link-button" id="forgotPasswordButton" type="button">Forgot password?</button><div id="appNotice" class="auth-message">'+escapeHtml(message)+'</div></form><p class="auth-footnote">Only an active Admin profile can access this dashboard. Your password is checked by Supabase Auth and is never stored in this app.</p></div></div>';
  document.getElementById("adminLoginForm").addEventListener("submit",signInAdmin);
+ document.getElementById("forgotPasswordButton").addEventListener("click",sendPasswordRecovery);
+}
+async function sendPasswordRecovery(){
+ const email=document.getElementById("adminEmail")?.value.trim();
+ if(!email){setNotice("Enter your company email first.","error");return;}
+ const button=document.getElementById("forgotPasswordButton");button.disabled=true;button.textContent="Sending recovery email…";
+ const redirectTo=new URL("./",window.location.href).href;
+ const {error}=await window.ksSupabase.auth.resetPasswordForEmail(email,{redirectTo});
+ button.disabled=false;button.textContent="Forgot password?";
+ setNotice(error?"Could not send recovery email: "+error.message:"If the account exists, a password reset email has been sent. Open the newest email on this device.",error?"error":"success");
+}
+function renderPasswordReset(message="Choose a new password for your account.",type="info"){
+ document.getElementById("pageCrumb").textContent="/ Set new password";
+ document.getElementById("sideNav").hidden=true;
+ contentRoot.innerHTML='<div class="auth-wrap"><div class="auth-card"><div class="auth-brand"><span class="brand-mark">KS</span><div><strong>KS ELECTRO SOLUTIONS</strong><small>ACCOUNT RECOVERY</small></div></div><p class="eyebrow">SECURE ACCOUNT</p><h1>Set new password</h1><p class="muted">Choose a strong password you have not used before.</p><form id="passwordResetForm" class="auth-form"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required><label for="confirmNewPassword">Confirm new password</label><input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter it again" required><button class="primary-button" id="saveNewPassword" type="submit">Save new password</button><div id="appNotice" class="auth-message '+type+'">'+escapeHtml(message)+'</div></form></div></div>';
+ document.getElementById("passwordResetForm").addEventListener("submit",saveNewPassword);
+}
+async function saveNewPassword(event){
+ event.preventDefault();if(authBusy)return;
+ const password=document.getElementById("newPassword").value;
+ const confirm=document.getElementById("confirmNewPassword").value;
+ if(password.length<8){setNotice("Use at least 8 characters.","error");return;}
+ if(password!==confirm){setNotice("The passwords do not match.","error");return;}
+ authBusy=true;const button=document.getElementById("saveNewPassword");button.disabled=true;button.textContent="Updating password…";
+ const {error}=await window.ksSupabase.auth.updateUser({password});
+ authBusy=false;button.disabled=false;button.textContent="Save new password";
+ if(error){setNotice("Password update failed: "+error.message,"error");return;}
+ await window.ksSupabase.auth.signOut();
+ renderSignIn("Password updated successfully. Sign in with your new password.","success");
 }
 async function signInAdmin(event){
  event.preventDefault();
@@ -377,7 +406,7 @@ document.getElementById("avatarButton").addEventListener("click",signOutAdmin);
 document.getElementById("year").textContent=new Date().getFullYear();
 if(!window.ksSupabase){renderSignIn("Supabase client did not load. Check your internet connection and reload.");}
 else{
- window.ksSupabase.auth.getSession().then(({data,error})=>{if(error)renderSignIn(error.message);else loadSignedInUser(data.session?.user||null);});
- window.ksSupabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user)loadSignedInUser(session.user);if(event==="SIGNED_OUT"){currentAdmin=null;currentEmployee=null;renderSignIn("You have signed out.");}});
+ window.ksSupabase.auth.getSession().then(({data,error})=>{if(error)renderSignIn(error.message);else if(location.hash.includes("type=recovery"))renderPasswordReset();else loadSignedInUser(data.session?.user||null);});
+ window.ksSupabase.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){renderPasswordReset();return;}if(event==="SIGNED_IN"&&session?.user)loadSignedInUser(session.user);if(event==="SIGNED_OUT"){currentAdmin=null;currentEmployee=null;if(!location.hash.includes("type=recovery"))renderSignIn("You have signed out.");}});
 }
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
