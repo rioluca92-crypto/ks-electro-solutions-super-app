@@ -1,4 +1,4 @@
-const pageNames={dashboard:"Dashboard",attendance:"Attendance",employees:"Employees & HR",payroll:"Payroll",projects:"Projects & Sites",materials:"Materials & Inventory",documents:"Documents & Forms",accounts:"Accounts & Expenses",reports:"Reports & Analytics"};
+const pageNames={dashboard:"Dashboard",attendance:"Attendance",employees:"Employees & HR",payroll:"Payroll",projects:"Projects & Sites",materials:"Materials & Inventory",documents:"Documents & Forms",accounts:"Accounts & Expenses",reports:"Reports & Analytics",settings:"Settings & Administration"};
 const contentRoot=document.getElementById("pageContent");
 const escapeHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let currentAdmin=null;
@@ -68,7 +68,7 @@ async function loadSignedInUser(user){
   currentEmployee=null;currentAdmin={...profile,email:user.email};
   document.getElementById("sideNav").hidden=false;
   document.getElementById("avatarButton").textContent=(profile.full_name||"KS").trim().slice(0,2).toUpperCase();
-  const savedPage=location.hash.replace(/^#/,"");const allowedPages=["dashboard","attendance","employees","payroll","projects","materials","documents","accounts","reports"];showPage(allowedPages.includes(savedPage)?savedPage:"dashboard");return;
+  const savedPage=location.hash.replace(/^#/,"");const allowedPages=["dashboard","attendance","employees","payroll","projects","materials","documents","accounts","reports","settings"];showPage(allowedPages.includes(savedPage)?savedPage:"dashboard");return;
  }
  if(profile.role==="employee"){
   const {data:employee,error:employeeError}=await window.ksSupabase.from("employees").select("id,user_id,employee_code,full_name,designation,phone,email,employment_status,assigned_location_id,locations(name)").eq("user_id",user.id).maybeSingle();
@@ -227,9 +227,48 @@ function showPage(page){
  if(page==="documents"){renderDocuments();return;}
  if(page==="accounts"){renderAccounts();return;}
  if(page==="reports"){renderReports();return;}
- const descriptions={employees:"Employee profiles, roles, onboarding and HR records.",payroll:"Salary structures, overtime, payslips and payroll summaries.",projects:"Project details, site assignments, progress and work records.",materials:"Material stock, handover, receiving, issue and return records.",documents:"Create editable company-branded documents and export them as PDF.",accounts:"Quotations, bills, receipts, expenses and payment tracking.",reports:"Operational summaries, attendance reports and business analytics."};
+ if(page==="settings"){renderSettings();return;}
+ const descriptions={employees:"Employee profiles, roles, onboarding and HR records.",payroll:"Salary structures, overtime, payslips and payroll summaries.",projects:"Project details, site assignments, progress and work records.",materials:"Material stock, handover, receiving, issue and return records.",documents:"Create editable company-branded documents and export them as PDF.",accounts:"Quotations, bills, receipts, expenses and payment tracking.",reports:"Operational summaries, attendance reports and business analytics.",settings:"Company profile, operational preferences and user access overview."};
  contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS</p><h1>'+name+'</h1><p class="muted">'+descriptions[page]+'</p></div><span class="date-chip">Planned module</span></div><div class="notice"><span>✦</span><div><strong>Development roadmap</strong><p>This module will be implemented and tested in a later phase. No live records are connected yet.</p></div></div><button class="primary-button" style="margin-top:18px" id="backHome">← Back to dashboard</button>';
  document.getElementById("backHome").onclick=()=>showPage("dashboard");
+}
+
+
+async function renderSettings(){
+ contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">ADMINISTRATION & CONTROL</p><h1>Settings & Administration</h1><p class="muted">Manage the company profile and review workspace access.</p></div><span class="date-chip">Admin only</span></div><div class="employee-layout"><section class="attendance-panel"><div class="panel-heading"><div><span class="panel-icon">⚙</span><div><strong>Company profile</strong><small>Shown on company documents and reports</small></div></div></div><form id="companySettingsForm" class="employee-form"><label>Company name *</label><input id="settingsCompanyName" maxlength="160" required><label>Company tagline</label><input id="settingsTagline" maxlength="200"><label>Contact email</label><input id="settingsEmail" type="email" maxlength="254"><label>Contact phone</label><input id="settingsPhone" maxlength="30" inputmode="tel"><label>Registered / office address</label><textarea id="settingsAddress" rows="3" maxlength="1000"></textarea><label>Currency</label><input value="INR · Indian Rupee" disabled><label>Time zone</label><input value="Asia/Kolkata (IST)" disabled><label>Date format</label><input value="DD/MM/YYYY" disabled><div class="employee-actions"><button class="primary-button" id="settingsSave" type="submit">Save company profile</button><button class="refresh-button" id="settingsRefresh" type="button">↻ Refresh</button></div><p class="auth-message" id="settingsNotice" aria-live="polite"></p></form></section><section class="attendance-panel"><div class="panel-heading"><div><span class="panel-icon">♙</span><div><strong>Workspace access</strong><small>Current user and registered app roles</small></div></div></div><div id="settingsAccess" class="employee-list"><div class="metric-loading">Loading access information…</div></div></section></div><div class="notice"><span>i</span><div><strong>Security controls</strong><p>Only active Admin profiles can open this page. User roles and account activation are displayed for review; changing privileged roles is intentionally not enabled here.</p></div></div>';
+ document.getElementById("companySettingsForm").addEventListener("submit",saveCompanySettings);
+ document.getElementById("settingsRefresh").onclick=loadCompanySettings;
+ await loadCompanySettings();
+}
+async function loadCompanySettings(){
+ const notice=document.getElementById("settingsNotice"),access=document.getElementById("settingsAccess");
+ if(notice){notice.textContent="Loading company settings…";notice.className="auth-message";}
+ const [settings,profiles]=await Promise.all([
+  window.ksSupabase.from("company_settings").select("id,company_name,tagline,contact_email,contact_phone,address,currency_code,timezone,date_format,updated_at").eq("id",1).maybeSingle(),
+  window.ksSupabase.from("profiles").select("id,full_name,role,phone,is_active,created_at").order("created_at",{ascending:true}).limit(100)
+ ]);
+ if(settings.error){if(notice){notice.textContent="Could not load company profile: "+settings.error.message;notice.className="auth-message error";}return;}
+ const x=settings.data||{};
+ document.getElementById("settingsCompanyName").value=x.company_name||"KS ELECTRO SOLUTIONS";
+ document.getElementById("settingsTagline").value=x.tagline||"VISION OF SPARKING NATION";
+ document.getElementById("settingsEmail").value=x.contact_email||"";
+ document.getElementById("settingsPhone").value=x.contact_phone||"";
+ document.getElementById("settingsAddress").value=x.address||"";
+ if(profiles.error){access.innerHTML='<p class="auth-message error">Could not load user access: '+escapeHtml(profiles.error.message)+'</p>';return;}
+ const rows=profiles.data||[];
+ access.innerHTML='<div class="employee-summary-grid"><article><small>REGISTERED USERS</small><strong>'+rows.length+'</strong></article><article><small>ACTIVE USERS</small><strong>'+rows.filter(p=>p.is_active).length+'</strong></article><article><small>ADMIN USERS</small><strong>'+rows.filter(p=>p.role==="admin"&&p.is_active).length+'</strong></article></div>'+ (rows.length?rows.map(p=>'<article class="employee-row"><div class="employee-initial">'+escapeHtml((p.full_name||"U").trim().slice(0,1).toUpperCase())+'</div><div class="employee-info"><strong>'+escapeHtml(p.full_name||"Unnamed user")+'</strong><small>'+escapeHtml(p.phone||"No phone on profile")+'</small></div><span class="employee-status '+(p.is_active?"active":"inactive")+'">'+(p.is_active?"Active":"Inactive")+'</span><span class="status-pill pending">'+escapeHtml(String(p.role||"unassigned").toUpperCase())+'</span></article>').join(""):'<div class="empty-employees"><strong>No app profiles found</strong></div>');
+ if(notice){notice.textContent="Company profile loaded. Workspace roles are read-only in this screen.";notice.className="auth-message success";}
+}
+async function saveCompanySettings(event){
+ event.preventDefault();
+ const button=document.getElementById("settingsSave"),notice=document.getElementById("settingsNotice");
+ const payload={id:1,company_name:document.getElementById("settingsCompanyName").value.trim(),tagline:document.getElementById("settingsTagline").value.trim()||"VISION OF SPARKING NATION",contact_email:document.getElementById("settingsEmail").value.trim()||null,contact_phone:document.getElementById("settingsPhone").value.trim()||null,address:document.getElementById("settingsAddress").value.trim()||null,currency_code:"INR",timezone:"Asia/Kolkata",date_format:"DD/MM/YYYY",updated_by:currentAdmin?.id||null,updated_at:new Date().toISOString()};
+ if(!payload.company_name){notice.textContent="Company name is required.";notice.className="auth-message error";return;}
+ button.disabled=true;button.textContent="Saving…";notice.textContent="";
+ const {error}=await window.ksSupabase.from("company_settings").upsert(payload,{onConflict:"id"});
+ button.disabled=false;button.textContent="Save company profile";
+ if(error){notice.textContent="Could not save company profile: "+error.message;notice.className="auth-message error";return;}
+ notice.textContent="Company profile saved successfully.";notice.className="auth-message success";
 }
 
 let employeeRows=[],locationRows=[];
