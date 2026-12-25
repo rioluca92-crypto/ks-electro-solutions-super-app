@@ -30,3 +30,16 @@
 .employee-hero h2{font:800 25px Manrope;margin:8px 0 3px}.employee-hero p{font-size:12px;color:#e7d6e2;margin:0}.employee-hero-mark{width:76px;height:76px;border-radius:23px;display:grid;place-items:center;background:linear-gradient(135deg,var(--orange),var(--pink));font:800 27px Manrope}
 .employee-summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}.employee-summary-grid article{padding:17px;background:#fff;border:1px solid var(--line);border-radius:13px;min-width:0}.employee-summary-grid small,.employee-summary-grid strong{display:block}.employee-summary-grid small{font-size:9px;letter-spacing:.6px;color:#928895;font-weight:800}.employee-summary-grid strong{font:800 14px Manrope;margin-top:8px;overflow-wrap:anywhere}.employee-welcome-panel{margin-top:14px}.employee-welcome-panel>p{font-size:12px;line-height:1.7}
 @media(max-width:640px){.employee-hero{padding:20px}.employee-hero-mark{width:62px;height:62px}.employee-summary-grid{grid-template-columns:1fr;gap:8px}.employee-summary-grid article{padding:13px}.employee-summary-grid strong{font-size:13px}}
+
+/* Employee GPS attendance and history */
+.employee-punch-panel,.employee-history-panel{margin:14px 0}
+.employee-gps-reading{margin:18px 0;padding:14px;border:1px dashed #dfd3e1;border-radius:11px;background:#fcf9fc;color:#65576a;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.employee-punch-actions{display:flex;gap:9px;flex-wrap:wrap}
+.employee-punch-actions button{min-width:112px}
+.employee-attendance-history{display:grid;gap:0;margin-top:12px}
+.employee-attendance-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.employee-attendance-row>div{min-width:0}
+.employee-attendance-row strong,.employee-attendance-row small{display:block;overflow-wrap:anywhere}
+.employee-attendance-row strong{font:800 11px Manrope;color:var(--ink)}
+.employee-attendance-row small{font-size:9px;color:#8b818e;margin-top:5px;text-transform:capitalize}
+@media(max-width:520px){.employee-attendance-row{grid-template-columns:1fr;gap:6px}.employee-punch-actions button{flex:1}}
