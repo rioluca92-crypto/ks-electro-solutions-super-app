@@ -458,6 +458,19 @@ function checkGps(){
   state.textContent="Not verified";state.className="status-pill pending";button.disabled=false;button.textContent="Try GPS again";
  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
+function openPayrollDirect(){
+ if(!currentAdmin){renderSignIn();return;}
+ document.getElementById("pageCrumb").textContent="/ Payroll";
+ document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page==="payroll"));
+ document.getElementById("sidebar").classList.remove("open");
+ location.hash="payroll";
+ renderPayroll();
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest('[data-page="payroll"],[data-go="payroll"]');
+ if(!b)return;
+ e.preventDefault();e.stopImmediatePropagation();openPayrollDirect();
+},true);
 document.getElementById("sideNav").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)showPage(b.dataset.page)});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)showPage(b.dataset.go)});
 document.getElementById("menuToggle").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
