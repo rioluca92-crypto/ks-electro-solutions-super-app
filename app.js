@@ -685,19 +685,10 @@ function openPayrollDirect(){
  location.hash="payroll";
  renderPayroll();
 }
-window.addEventListener("click",e=>{
- let b=null;
- const path=typeof e.composedPath==="function"?e.composedPath():[];
- for(const node of path){if(node instanceof Element&&node.matches("[data-page],[data-go]")){b=node;break;}}
- if(!b){const target=e.target instanceof Element?e.target:e.target?.parentElement;b=target?.closest?.("[data-page],[data-go]")||null;}
- if(!b)return;
- const page=b.dataset.page||b.dataset.go;
- if(!page)return;
- e.preventDefault();
- e.stopImmediatePropagation();
+window.ksNavigate=function(page){
  try{showPage(page);}
  catch(err){console.error("KS navigation error:",err);contentRoot.innerHTML='<div class="notice"><strong>Could not open '+escapeHtml(pageNames[page]||page)+'</strong><p>'+escapeHtml(err?.message||err)+'</p><button class="primary-button" onclick="location.reload()">Reload app</button></div>';}
-},true);
+};
 document.getElementById("menuToggle").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
 document.getElementById("avatarButton").addEventListener("click",signOutAdmin);
 document.getElementById("year").textContent=new Date().getFullYear();
