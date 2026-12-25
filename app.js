@@ -1,17 +1,17 @@
 const pageNames={dashboard:"Dashboard",attendance:"Attendance",employees:"Employees & HR",payroll:"Payroll",projects:"Projects & Sites",materials:"Materials & Inventory",documents:"Documents & Forms",accounts:"Accounts & Expenses",reports:"Reports & Analytics"};
 const contentRoot=document.getElementById("pageContent");
 const escapeHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let currentAdmin=null;
+let currentAdmin=null;\nlet currentEmployee=null;
 let authBusy=false;
 function setNotice(message,type="info"){
  const node=document.getElementById("appNotice");
  if(node){node.textContent=message;node.className="auth-message "+type;}
 }
-function renderSignIn(message="Sign in with your Admin account to open the workspace."){
- document.getElementById("pageCrumb").textContent="/ Admin sign in";
+function renderSignIn(message="Sign in with your company email and password."){
+ document.getElementById("pageCrumb").textContent="/ Sign in";
  document.getElementById("sideNav").hidden=true;
  document.getElementById("avatarButton").textContent="KS";
- contentRoot.innerHTML='<div class="auth-wrap"><div class="auth-card"><div class="auth-brand"><span class="brand-mark">KS</span><div><strong>KS ELECTRO SOLUTIONS</strong><small>SUPER APP ADMINISTRATION</small></div></div><p class="eyebrow">SECURE WORKSPACE</p><h1>Admin sign in</h1><p class="muted">Use the Admin email and password created in the new Supabase project.</p><form id="adminLoginForm" class="auth-form"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" value="kselectrosolutions@gmail.com" required><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="primary-button" id="adminLoginButton" type="submit">Sign in securely →</button><div id="appNotice" class="auth-message">'+escapeHtml(message)+'</div></form><p class="auth-footnote">Only an active Admin profile can access this dashboard. Your password is checked by Supabase Auth and is never stored in this app.</p></div></div>';
+ contentRoot.innerHTML='<div class="auth-wrap"><div class="auth-card"><div class="auth-brand"><span class="brand-mark">KS</span><div><strong>KS ELECTRO SOLUTIONS</strong><small>SUPER APP ADMINISTRATION</small></div></div><p class="eyebrow">SECURE WORKSPACE</p><h1>Sign in</h1><p class="muted">Use the email invitation sent by your company Admin.</p><form id="adminLoginForm" class="auth-form"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" value="kselectrosolutions@gmail.com" required><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="primary-button" id="adminLoginButton" type="submit">Sign in securely →</button><div id="appNotice" class="auth-message">'+escapeHtml(message)+'</div></form><p class="auth-footnote">Only an active Admin profile can access this dashboard. Your password is checked by Supabase Auth and is never stored in this app.</p></div></div>';
  document.getElementById("adminLoginForm").addEventListener("submit",signInAdmin);
 }
 async function signInAdmin(event){
@@ -27,20 +27,40 @@ async function signInAdmin(event){
  if(error){button.disabled=false;button.textContent="Sign in securely →";setNotice(error.message,"error");return;}
  // The Supabase SIGNED_IN event loads and verifies the Admin profile.
 }
-async function loadAdmin(user){
- if(!user){currentAdmin=null;renderSignIn();return;}
+async function loadSignedInUser(user){
+ if(!user){currentAdmin=null;currentEmployee=null;renderSignIn();return;}
  const {data:profile,error}=await window.ksSupabase.from("profiles").select("id,full_name,role,is_active").eq("id",user.id).maybeSingle();
- if(error||!profile||profile.role!=="admin"||!profile.is_active){
-  await window.ksSupabase.auth.signOut();
-  currentAdmin=null;
-  renderSignIn(error?"Could not verify Admin access: "+error.message:"This account does not have an active Admin profile.");
-  return;
+ if(error||!profile||!profile.is_active){
+  await window.ksSupabase.auth.signOut();currentAdmin=null;currentEmployee=null;
+  renderSignIn(error?"Could not verify account: "+error.message:"This account is inactive or has no app profile.");return;
  }
- currentAdmin={...profile,email:user.email};
- document.getElementById("sideNav").hidden=false;
- document.getElementById("avatarButton").textContent=(profile.full_name||"KS").trim().slice(0,2).toUpperCase();
- showPage("dashboard");
+ if(profile.role==="admin"){
+  currentEmployee=null;currentAdmin={...profile,email:user.email};
+  document.getElementById("sideNav").hidden=false;
+  document.getElementById("avatarButton").textContent=(profile.full_name||"KS").trim().slice(0,2).toUpperCase();
+  showPage("dashboard");return;
+ }
+ if(profile.role==="employee"){
+  const {data:employee,error:employeeError}=await window.ksSupabase.from("employees").select("id,employee_code,full_name,designation,phone,email,employment_status,assigned_location_id,locations(name)").eq("user_id",user.id).maybeSingle();
+  if(employeeError||!employee||employee.employment_status!=="active"){
+   await window.ksSupabase.auth.signOut();currentAdmin=null;currentEmployee=null;
+   renderSignIn(employeeError?"Could not load employee profile: "+employeeError.message:"No active employee record is linked to this login. Contact your Admin.");return;
+  }
+  currentAdmin=null;currentEmployee={...employee,email:user.email};
+  document.getElementById("sideNav").hidden=true;
+  document.getElementById("avatarButton").textContent=(employee.full_name||"KS").trim().slice(0,2).toUpperCase();
+  renderEmployeeDashboard();return;
+ }
+ await window.ksSupabase.auth.signOut();currentAdmin=null;currentEmployee=null;
+ renderSignIn("This account role is not permitted to use the workspace.");
 }
+function renderEmployeeDashboard(){
+ const e=currentEmployee;if(!e)return;
+ document.getElementById("pageCrumb").textContent="/ Employee dashboard";
+ document.getElementById("sideNav").hidden=true;
+ contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS · EMPLOYEE PORTAL</p><h1>Welcome, '+escapeHtml(e.full_name)+'</h1><p class="muted">Your personal work dashboard.</p></div><span class="date-chip">Employee</span></div><div class="employee-hero"><div><span class="hero-kicker">MY WORKSPACE</span><h2>'+escapeHtml(e.employee_code)+'</h2><p>'+escapeHtml(e.designation||"Team member")+'</p></div><span class="employee-hero-mark">KS</span></div><div class="employee-summary-grid"><article><small>EMPLOYEE CODE</small><strong>'+escapeHtml(e.employee_code)+'</strong></article><article><small>ASSIGNED SITE</small><strong>'+escapeHtml(e.locations?.name||"Not assigned")+'</strong></article><article><small>ACCOUNT STATUS</small><strong>Active</strong></article></div><section class="attendance-panel employee-welcome-panel"><div class="panel-heading"><div><span class="panel-icon">◷</span><div><strong>My Attendance</strong><small>Personal attendance services</small></div></div><span class="status-pill pending">Coming next</span></div><p class="muted">Your secure employee login is connected. GPS clock-in/out, selfie verification, attendance history and leave requests will be enabled after the employee attendance workflow is completed and tested.</p></section><div class="notice"><span>✓</span><div><strong>Signed in securely</strong><p>'+escapeHtml(e.email||"")+' · Your employee account can only access its own permitted records.</p></div></div>';
+}
+
 async function signOutAdmin(){
  if(window.ksSupabase)await window.ksSupabase.auth.signOut();
  currentAdmin=null;
@@ -184,7 +204,7 @@ document.getElementById("avatarButton").addEventListener("click",signOutAdmin);
 document.getElementById("year").textContent=new Date().getFullYear();
 if(!window.ksSupabase){renderSignIn("Supabase client did not load. Check your internet connection and reload.");}
 else{
- window.ksSupabase.auth.getSession().then(({data,error})=>{if(error)renderSignIn(error.message);else loadAdmin(data.session?.user||null);});
- window.ksSupabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user)loadAdmin(session.user);if(event==="SIGNED_OUT"){currentAdmin=null;renderSignIn("You have signed out.");}});
+ window.ksSupabase.auth.getSession().then(({data,error})=>{if(error)renderSignIn(error.message);else loadSignedInUser(data.session?.user||null);});
+ window.ksSupabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user)loadSignedInUser(session.user);if(event==="SIGNED_OUT"){currentAdmin=null;currentEmployee=null;renderSignIn("You have signed out.");}});
 }
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
