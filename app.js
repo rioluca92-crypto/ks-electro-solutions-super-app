@@ -68,7 +68,7 @@ async function loadSignedInUser(user){
   currentEmployee=null;currentAdmin={...profile,email:user.email};
   document.getElementById("sideNav").hidden=false;
   document.getElementById("avatarButton").textContent=(profile.full_name||"KS").trim().slice(0,2).toUpperCase();
-  showPage("dashboard");return;
+  const savedPage=location.hash.replace(/^#/,"");const allowedPages=["dashboard","attendance","employees","payroll","projects","materials","documents","accounts","reports"];showPage(allowedPages.includes(savedPage)?savedPage:"dashboard");return;
  }
  if(profile.role==="employee"){
   const {data:employee,error:employeeError}=await window.ksSupabase.from("employees").select("id,user_id,employee_code,full_name,designation,phone,email,employment_status,assigned_location_id,locations(name)").eq("user_id",user.id).maybeSingle();
@@ -242,7 +242,7 @@ async function renderPayroll(){
  document.getElementById("payrollRefresh").onclick=loadPayroll;
  document.getElementById("payrollMonth").onchange=loadPayroll;
  document.getElementById("payrollCsv").onclick=exportPayrollCsv;
- await loadPayroll();
+ try{await loadPayroll();}catch(err){const n=document.getElementById("payrollNotice"),t=document.getElementById("payrollTable");if(n){n.textContent="Payroll could not open: "+(err?.message||String(err));n.className="auth-message error";}if(t)t.innerHTML='<p class="auth-message error">Please use Refresh to try again.</p>';}
 }
 async function loadPayroll(){
  const month=document.getElementById("payrollMonth")?.value||currentPayrollMonth();
