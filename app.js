@@ -11,7 +11,7 @@ function renderSignIn(message="Sign in with your company email and password."){
  document.getElementById("pageCrumb").textContent="/ Sign in";
  document.getElementById("sideNav").hidden=true;
  document.getElementById("avatarButton").textContent="KS";
- contentRoot.innerHTML='<div class="auth-wrap"><div class="auth-card"><div class="auth-brand"><span class="brand-mark">KS</span><div><strong>KS ELECTRO SOLUTIONS</strong><small>SUPER APP ADMINISTRATION</small></div></div><p class="eyebrow">SECURE WORKSPACE</p><h1>Sign in</h1><p class="muted">Use the email invitation sent by your company Admin.</p><form id="adminLoginForm" class="auth-form"><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" value="kselectrosolutions@gmail.com" required><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="primary-button" id="adminLoginButton" type="submit">Sign in securely →</button><div id="appNotice" class="auth-message">'+escapeHtml(message)+'</div></form><p class="auth-footnote">Only an active Admin profile can access this dashboard. Your password is checked by Supabase Auth and is never stored in this app.</p></div></div>';
+ contentRoot.innerHTML='<div class="auth-wrap"><div class="auth-card"><div class="auth-brand"><span class="brand-mark">KS</span><div><strong>KS ELECTRO SOLUTIONS</strong><small>SUPER APP ADMINISTRATION</small></div></div><p class="eyebrow">SECURE WORKSPACE</p><h1>Sign in</h1><p class="muted">Use the email invitation sent by your company Admin.</p><form id="adminLoginForm" class="auth-form"><label for="adminEmail">Company email</label><input id="adminEmail" type="email" autocomplete="username" value="kselectrosolutions@gmail.com" required><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="primary-button" id="adminLoginButton" type="submit">Sign in securely →</button><div id="appNotice" class="auth-message">'+escapeHtml(message)+'</div></form><p class="auth-footnote">Only an active Admin profile can access this dashboard. Your password is checked by Supabase Auth and is never stored in this app.</p></div></div>';
  document.getElementById("adminLoginForm").addEventListener("submit",signInAdmin);
 }
 async function signInAdmin(event){
@@ -54,16 +54,91 @@ async function loadSignedInUser(user){
  await window.ksSupabase.auth.signOut();currentAdmin=null;currentEmployee=null;
  renderSignIn("This account role is not permitted to use the workspace.");
 }
-function renderEmployeeDashboard(){
+let employeeAttendanceRows=[];
+let employeeAttendanceBusy=false;
+async function renderEmployeeDashboard(){
  const e=currentEmployee;if(!e)return;
  document.getElementById("pageCrumb").textContent="/ Employee dashboard";
  document.getElementById("sideNav").hidden=true;
- contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS · EMPLOYEE PORTAL</p><h1>Welcome, '+escapeHtml(e.full_name)+'</h1><p class="muted">Your personal work dashboard.</p></div><span class="date-chip">Employee</span></div><div class="employee-hero"><div><span class="hero-kicker">MY WORKSPACE</span><h2>'+escapeHtml(e.employee_code)+'</h2><p>'+escapeHtml(e.designation||"Team member")+'</p></div><span class="employee-hero-mark">KS</span></div><div class="employee-summary-grid"><article><small>EMPLOYEE CODE</small><strong>'+escapeHtml(e.employee_code)+'</strong></article><article><small>ASSIGNED SITE</small><strong>'+escapeHtml(e.locations?.name||"Not assigned")+'</strong></article><article><small>ACCOUNT STATUS</small><strong>Active</strong></article></div><section class="attendance-panel employee-welcome-panel"><div class="panel-heading"><div><span class="panel-icon">◷</span><div><strong>My Attendance</strong><small>Personal attendance services</small></div></div><span class="status-pill pending">Coming next</span></div><p class="muted">Your secure employee login is connected. GPS clock-in/out, selfie verification, attendance history and leave requests will be enabled after the employee attendance workflow is completed and tested.</p></section><div class="notice"><span>✓</span><div><strong>Signed in securely</strong><p>'+escapeHtml(e.email||"")+' · Your employee account can only access its own permitted records.</p></div></div>';
+ contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS · EMPLOYEE PORTAL</p><h1>Welcome, '+escapeHtml(e.full_name)+'</h1><p class="muted">Your personal work dashboard.</p></div><span class="date-chip">Employee</span></div><div class="employee-hero"><div><span class="hero-kicker">MY WORKSPACE</span><h2>'+escapeHtml(e.employee_code)+'</h2><p>'+escapeHtml(e.designation||"Team member")+'</p></div><span class="employee-hero-mark">KS</span></div><div class="employee-summary-grid"><article><small>EMPLOYEE CODE</small><strong>'+escapeHtml(e.employee_code)+'</strong></article><article><small>ASSIGNED SITE</small><strong>'+escapeHtml(e.locations?.name||"Not assigned")+'</strong></article><article><small>ACCOUNT STATUS</small><strong>Active</strong></article></div><section class="attendance-panel employee-punch-panel"><div class="panel-heading"><div><span class="panel-icon">⌖</span><div><strong>My Attendance</strong><small>GPS-verified site punch · Asia/Kolkata</small></div></div><span class="status-pill pending" id="employeePunchState">Loading</span></div><div class="employee-gps-reading" id="employeeGpsReading">GPS has not been checked. Allow location access when prompted.</div><div class="employee-punch-actions"><button class="primary-button" id="employeeClockIn" '+(!e.assigned_location_id?'disabled':'')+'>Clock In</button><button class="punch-button secondary" id="employeeClockOut" disabled>Clock Out</button><button class="refresh-button" id="employeeGpsCheck">Check GPS</button></div><p class="disabled-note" id="employeePunchNotice">Server verifies GPS accuracy (maximum 50 m) and distance from your assigned site geofence. Selfie verification is not yet connected; this is an attendance test stage.</p></section><section class="attendance-panel employee-history-panel"><div class="panel-heading"><div><span class="panel-icon">▤</span><div><strong>My Attendance History</strong><small>Latest 30 attendance records</small></div></div><button class="refresh-button" id="employeeHistoryRefresh">↻ Refresh</button></div><div id="employeeAttendanceHistory" class="employee-attendance-history">Loading attendance history…</div></section><div class="notice"><span>✓</span><div><strong>Signed in securely</strong><p>'+escapeHtml(e.email||"")+' · Your employee account can only access its own permitted records.</p></div></div>';
+ document.getElementById("employeeClockIn").addEventListener("click",()=>submitEmployeePunch("in"));
+ document.getElementById("employeeClockOut").addEventListener("click",()=>submitEmployeePunch("out"));
+ document.getElementById("employeeGpsCheck").addEventListener("click",()=>readEmployeeGps(false));
+ document.getElementById("employeeHistoryRefresh").addEventListener("click",loadEmployeeAttendance);
+ await loadEmployeeAttendance();
+}
+function employeeLocalDate(value){
+ if(!value)return "—";
+ return new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric"}).format(new Date(value+"T00:00:00+05:30"));
+}
+function employeeLocalTime(value){
+ if(!value)return "—";
+ return new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date(value));
+}
+async function loadEmployeeAttendance(){
+ const target=document.getElementById("employeeAttendanceHistory");if(!target||!currentEmployee)return;
+ target.textContent="Loading attendance history…";
+ const {data,error}=await window.ksSupabase.from("attendance_logs").select("id,work_date,clock_in,clock_out,status,total_minutes,shift_code,locations(name)").eq("employee_id",currentEmployee.id).order("work_date",{ascending:false}).limit(30);
+ if(error){target.innerHTML='<p class="auth-message error">Could not load attendance history: '+escapeHtml(error.message)+'</p>';return;}
+ employeeAttendanceRows=data||[];
+ if(!employeeAttendanceRows.length)target.innerHTML='<div class="empty-employees"><strong>No attendance records yet</strong><p>Your approved GPS punches will appear here.</p></div>';
+ else target.innerHTML=employeeAttendanceRows.map(row=>'<article class="employee-attendance-row"><div><strong>'+escapeHtml(employeeLocalDate(row.work_date))+'</strong><small>'+escapeHtml(row.locations?.name||"Assigned site")+' · '+escapeHtml(row.shift_code||"GENERAL")+'</small></div><div><strong>'+escapeHtml(employeeLocalTime(row.clock_in))+' – '+escapeHtml(employeeLocalTime(row.clock_out))+'</strong><small>'+escapeHtml(row.status||"present")+(row.total_minutes!==null?' · '+Math.floor(row.total_minutes/60)+'h '+(row.total_minutes%60)+'m':" · In progress")+'</small></div></article>').join("");
+ const open=employeeAttendanceRows.find(row=>row.clock_in&&!row.clock_out);
+ const state=document.getElementById("employeePunchState");
+ const inButton=document.getElementById("employeeClockIn"),outButton=document.getElementById("employeeClockOut");
+ if(state){state.textContent=open?"Clocked in":"Not clocked in";state.className="status-pill "+(open?"success":"pending");}
+ if(inButton)inButton.disabled=!!open||!currentEmployee.assigned_location_id||employeeAttendanceBusy;
+ if(outButton)outButton.disabled=!open||employeeAttendanceBusy;
+ if(open){const notice=document.getElementById("employeePunchNotice");if(notice)notice.textContent="Clock-in recorded at "+employeeLocalTime(open.clock_in)+". Clock out from your assigned site when your shift ends. GPS accuracy must be 50 m or better."; }
+}
+function getEmployeePosition(){
+ return new Promise((resolve,reject)=>{
+  if(!navigator.geolocation){reject(new Error("Location services are not supported by this browser."));return;}
+  navigator.geolocation.getCurrentPosition(pos=>resolve({latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy}),err=>{
+   const messages={1:"Location permission denied. Allow location access in browser settings.",2:"Could not determine location. Turn on device Location and retry.",3:"GPS request timed out. Try again outdoors."};
+   reject(new Error(messages[err.code]||"Could not read GPS location."));
+  },{enableHighAccuracy:true,timeout:25000,maximumAge:0});
+ });
+}
+async function readEmployeeGps(showNotice=true){
+ const reading=document.getElementById("employeeGpsReading"),button=document.getElementById("employeeGpsCheck");
+ if(!reading)return;
+ if(button){button.disabled=true;button.textContent="Checking…";}
+ reading.textContent="Reading current GPS position…";
+ try{
+  const pos=await getEmployeePosition();
+  reading.textContent="GPS ready · "+pos.latitude.toFixed(6)+", "+pos.longitude.toFixed(6)+" · accuracy ±"+Math.round(pos.accuracy)+" m";
+  if(showNotice&&pos.accuracy>50)document.getElementById("employeePunchNotice").textContent="GPS accuracy is ±"+Math.round(pos.accuracy)+" m. Move to an open area and retry; the server accepts maximum 50 m.";
+  return pos;
+ }catch(err){reading.textContent=err.message;if(showNotice)document.getElementById("employeePunchNotice").textContent=err.message;return null;}
+ finally{if(button){button.disabled=false;button.textContent="Check GPS";}}
+}
+async function submitEmployeePunch(direction){
+ if(employeeAttendanceBusy||!currentEmployee?.assigned_location_id)return;
+ employeeAttendanceBusy=true;
+ const inButton=document.getElementById("employeeClockIn"),outButton=document.getElementById("employeeClockOut"),notice=document.getElementById("employeePunchNotice");
+ if(inButton)inButton.disabled=true;if(outButton)outButton.disabled=true;
+ const active=direction==="in"?inButton:outButton;if(active)active.textContent=direction==="in"?"Checking GPS…":"Checking GPS…";
+ try{
+  const pos=await getEmployeePosition();
+  const reading=document.getElementById("employeeGpsReading");
+  if(reading)reading.textContent="GPS position · "+pos.latitude.toFixed(6)+", "+pos.longitude.toFixed(6)+" · accuracy ±"+Math.round(pos.accuracy)+" m";
+  if(pos.accuracy>50)throw new Error("GPS accuracy is ±"+Math.round(pos.accuracy)+" m. Maximum allowed is 50 m. Try again in an open area.");
+  const {data,error}=await window.ksSupabase.rpc(direction==="in"?"attendance_clock_in":"attendance_clock_out",{p_latitude:pos.latitude,p_longitude:pos.longitude,p_accuracy_m:pos.accuracy,p_shift_code:"GENERAL"});
+  if(error)throw new Error(error.message);
+  if(notice)notice.textContent=(direction==="in"?"Clock-in":"Clock-out")+" saved securely. Attendance reference: "+String(data||"saved").slice(0,12);
+  await loadEmployeeAttendance();
+ }catch(err){if(notice)notice.textContent="Attendance not saved: "+err.message;}
+ finally{
+  employeeAttendanceBusy=false;
+  if(inButton){inButton.textContent="Clock In";inButton.disabled=employeeAttendanceRows.some(row=>row.clock_in&&!row.clock_out)||!currentEmployee?.assigned_location_id;}
+  if(outButton){outButton.textContent="Clock Out";outButton.disabled=!employeeAttendanceRows.some(row=>row.clock_in&&!row.clock_out);}
+ }
 }
 
 async function signOutAdmin(){
  if(window.ksSupabase)await window.ksSupabase.auth.signOut();
- currentAdmin=null;
+ currentAdmin=null;currentEmployee=null;
  renderSignIn("You have signed out.");
 }
 function showPage(page){
