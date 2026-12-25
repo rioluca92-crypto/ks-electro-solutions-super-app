@@ -296,7 +296,7 @@ let employeeLocationError="";
 async function loadEmployees(){
  const target=document.getElementById("employeeList");if(!target)return;
  target.innerHTML='<div class="metric-loading">Loading employees…</div>';
- const {data,error}=await window.ksSupabase.from("employees").select("id,user_id,email,employee_code,full_name,phone,designation,assigned_location_id,joining_date,employment_status,gender,monthly_salary,basic_salary,hra,other_allowances,pf_enabled,esi_enabled,overtime_rate,locations(name)").order("full_name");
+ const {data,error}=await window.ksSupabase.from("employees").select("id,user_id,email,employee_code,full_name,phone,designation,assigned_location_id,joining_date,employment_status,gender,monthly_salary,basic_salary,hra,other_allowances,pf_enabled,esi_enabled,overtime_rate").order("full_name");
  if(error){target.innerHTML='<p class="auth-message error">Could not load employee records: '+escapeHtml(error.message)+'</p>';document.getElementById("employeeCount").textContent="Access error";return;}
  employeeRows=data||[];
  document.getElementById("employeeCount").textContent=employeeRows.length+" employee record"+(employeeRows.length===1?"":"s");
