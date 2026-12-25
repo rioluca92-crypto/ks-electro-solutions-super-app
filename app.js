@@ -191,6 +191,7 @@ function showPage(page){
  location.hash=page;
  if(page==="attendance"){renderAttendance();return;}
  if(page==="employees"){renderEmployees();return;}
+ if(page==="projects"){renderProjects();return;}
  const descriptions={employees:"Employee profiles, roles, onboarding and HR records.",payroll:"Salary structures, overtime, payslips and payroll summaries.",projects:"Project details, site assignments, progress and work records.",materials:"Material stock, handover, receiving, issue and return records.",documents:"Create editable company-branded documents and export them as PDF.",accounts:"Quotations, bills, receipts, expenses and payment tracking.",reports:"Operational summaries, attendance reports and business analytics."};
  contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">KS ELECTRO SOLUTIONS</p><h1>'+name+'</h1><p class="muted">'+descriptions[page]+'</p></div><span class="date-chip">Planned module</span></div><div class="notice"><span>✦</span><div><strong>Development roadmap</strong><p>This module will be implemented and tested in a later phase. No live records are connected yet.</p></div></div><button class="primary-button" style="margin-top:18px" id="backHome">← Back to dashboard</button>';
  document.getElementById("backHome").onclick=()=>showPage("dashboard");
@@ -265,6 +266,63 @@ async function inviteCurrentEmployee(){
  document.getElementById("employeeNotice").textContent="Invitation sent to "+data.invited_email+". Employee must use the email link to set a password.";
  await loadEmployees();
 }
+
+let siteRows=[];
+async function renderProjects(){
+ contentRoot.innerHTML='<div class="welcome-row"><div><p class="eyebrow">OPERATIONS / SITE CONTROL</p><h1>Projects & Sites</h1><p class="muted">Register work locations and set the GPS attendance boundary for each site.</p></div><span class="date-chip">Live database</span></div><div class="site-layout"><section class="attendance-panel"><div class="panel-heading"><div><span class="panel-icon">⌖</span><div><strong id="siteFormTitle">Add work site</strong><small>GPS coordinates and attendance geofence</small></div></div></div><form id="siteForm" class="site-form"><input type="hidden" id="siteId"><label for="siteName">Site / project name *</label><input id="siteName" required maxlength="120" placeholder="e.g. New Bongaigaon Workshop"><label for="siteAddress">Full site address</label><textarea id="siteAddress" rows="2" maxlength="500" placeholder="Workshop, area, district, state"></textarea><div class="site-coord-grid"><div><label for="siteLatitude">Latitude *</label><input id="siteLatitude" type="number" step="any" min="-90" max="90" required placeholder="26.467204"></div><div><label for="siteLongitude">Longitude *</label><input id="siteLongitude" type="number" step="any" min="-180" max="180" required placeholder="90.513738"></div></div><button class="refresh-button site-gps-button" id="siteUseGps" type="button">◎ Use my current GPS location</button><label for="siteRadius">Attendance geofence radius (metres) *</label><input id="siteRadius" type="number" min="25" max="2000" step="5" value="200" required><small class="site-help">Allowed range: 25–2,000 m. Default: 200 m. GPS punch accuracy must separately be 50 m or better.</small><label class="site-active-toggle"><input id="siteActive" type="checkbox" checked><span><strong>Site is active</strong><small>Inactive sites cannot be used for new attendance punches.</small></span></label><div class="employee-actions"><button class="primary-button" id="siteSave" type="submit">Save site</button><button class="refresh-button" id="siteClear" type="button">Clear form</button></div><p class="auth-message" id="siteNotice" aria-live="polite"></p></form></section><section class="attendance-panel site-list-panel"><div class="panel-heading"><div><span class="panel-icon">▤</span><div><strong>Registered work sites</strong><small id="siteCount">Loading sites…</small></div></div><button class="refresh-button" id="siteRefresh" type="button">↻ Refresh</button></div><div id="siteList" class="site-list"><div class="metric-loading">Loading sites…</div></div></section></div><div class="notice"><span>i</span><div><strong>GPS and attendance protection</strong><p>Site coordinates are used by the server to verify employee punches. Existing attendance records are retained if a site is deactivated. Do not enter approximate coordinates.</p></div></div>';
+ document.getElementById("siteForm").addEventListener("submit",saveSite);
+ document.getElementById("siteClear").addEventListener("click",clearSiteForm);
+ document.getElementById("siteRefresh").addEventListener("click",loadSites);
+ document.getElementById("siteUseGps").addEventListener("click",captureSiteGps);
+ await loadSites();
+}
+async function loadSites(){
+ const target=document.getElementById("siteList");if(!target)return;
+ target.innerHTML='<div class="metric-loading">Loading sites…</div>';
+ const {data,error}=await window.ksSupabase.from("locations").select("id,name,address,latitude,longitude,geofence_radius_m,is_active,created_at").order("name");
+ if(error){target.innerHTML='<p class="auth-message error">Could not load sites: '+escapeHtml(error.message)+'</p>';document.getElementById("siteCount").textContent="Access error";return;}
+ siteRows=data||[];
+ document.getElementById("siteCount").textContent=siteRows.length+" registered site"+(siteRows.length===1?"":"s");
+ if(!siteRows.length){target.innerHTML='<div class="empty-employees"><strong>No work sites yet</strong><p>Add your first site using the form. Employees cannot punch attendance until an active site is assigned.</p></div>';return;}
+ target.innerHTML=siteRows.map(x=>'<article class="site-row"><div class="site-row-top"><div class="site-pin">⌖</div><div class="site-row-info"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.address||"Address not added")+'</small></div><span class="employee-status '+(x.is_active?"active":"inactive")+'">'+(x.is_active?"Active":"Inactive")+'</span></div><div class="site-row-meta"><span>GPS: '+Number(x.latitude).toFixed(6)+', '+Number(x.longitude).toFixed(6)+'</span><strong>'+Number(x.geofence_radius_m)+' m radius</strong></div><div class="site-row-actions"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(x.latitude+","+x.longitude)+'">View map ↗</a><button class="employee-edit" type="button" data-edit-site="'+escapeHtml(x.id)+'">Edit site</button></div></article>').join("");
+ target.querySelectorAll("[data-edit-site]").forEach(b=>b.addEventListener("click",()=>editSite(b.dataset.editSite)));
+}
+function clearSiteForm(){
+ const form=document.getElementById("siteForm");if(!form)return;
+ form.reset();document.getElementById("siteId").value="";document.getElementById("siteRadius").value="200";document.getElementById("siteActive").checked=true;document.getElementById("siteFormTitle").textContent="Add work site";document.getElementById("siteSave").textContent="Save site";const n=document.getElementById("siteNotice");n.textContent="";n.className="auth-message";
+}
+function editSite(id){
+ const x=siteRows.find(row=>row.id===id);if(!x)return;
+ document.getElementById("siteId").value=x.id;document.getElementById("siteName").value=x.name;document.getElementById("siteAddress").value=x.address||"";document.getElementById("siteLatitude").value=x.latitude;document.getElementById("siteLongitude").value=x.longitude;document.getElementById("siteRadius").value=x.geofence_radius_m;document.getElementById("siteActive").checked=!!x.is_active;document.getElementById("siteFormTitle").textContent="Edit work site";document.getElementById("siteSave").textContent="Update site";document.getElementById("siteFormTitle").scrollIntoView({behavior:"smooth",block:"center"});
+}
+async function captureSiteGps(){
+ const button=document.getElementById("siteUseGps"),notice=document.getElementById("siteNotice");
+ if(!navigator.geolocation){notice.textContent="GPS is not supported by this browser.";notice.className="auth-message error";return;}
+ button.disabled=true;button.textContent="Getting GPS location…";notice.textContent="";
+ navigator.geolocation.getCurrentPosition(position=>{
+  document.getElementById("siteLatitude").value=position.coords.latitude.toFixed(7);
+  document.getElementById("siteLongitude").value=position.coords.longitude.toFixed(7);
+  notice.textContent="GPS captured. Accuracy: approximately "+Math.round(position.coords.accuracy)+" m. Verify that you are physically at the correct site.";
+  notice.className="auth-message";button.disabled=false;button.textContent="◎ Use my current GPS location";
+ },error=>{
+  const messages={1:"Location permission was denied. Allow location access in your browser settings.",2:"GPS location is unavailable. Turn on device Location and try again.",3:"GPS request timed out. Move outdoors and retry."};
+  notice.textContent=messages[error.code]||"Could not read GPS location.";notice.className="auth-message error";button.disabled=false;button.textContent="◎ Use my current GPS location";
+ },{enableHighAccuracy:true,timeout:25000,maximumAge:0});
+}
+async function saveSite(event){
+ event.preventDefault();
+ const button=document.getElementById("siteSave"),notice=document.getElementById("siteNotice"),id=document.getElementById("siteId").value;
+ const payload={name:document.getElementById("siteName").value.trim(),address:document.getElementById("siteAddress").value.trim()||null,latitude:Number(document.getElementById("siteLatitude").value),longitude:Number(document.getElementById("siteLongitude").value),geofence_radius_m:Number(document.getElementById("siteRadius").value),is_active:document.getElementById("siteActive").checked};
+ if(!payload.name||!Number.isFinite(payload.latitude)||payload.latitude < -90||payload.latitude > 90||!Number.isFinite(payload.longitude)||payload.longitude < -180||payload.longitude > 180||!Number.isInteger(payload.geofence_radius_m)||payload.geofence_radius_m<25||payload.geofence_radius_m>2000){notice.textContent="Check the site name, valid GPS coordinates and radius (25–2,000 m).";notice.className="auth-message error";return;}
+ button.disabled=true;button.textContent="Saving…";notice.textContent="";
+ const result=id?await window.ksSupabase.from("locations").update(payload).eq("id",id).select("id").maybeSingle():await window.ksSupabase.from("locations").insert(payload).select("id").maybeSingle();
+ button.disabled=false;button.textContent=id?"Update site":"Save site";
+ if(result.error){notice.textContent="Save failed: "+result.error.message;notice.className="auth-message error";return;}
+ if(!result.data){notice.textContent="No site was changed. Check that you are signed in as an active Admin or HR user.";notice.className="auth-message error";return;}
+ notice.textContent=id?"Site updated successfully.":"Site registered successfully.";notice.className="auth-message";
+ clearSiteForm();await loadSites();
+}
+
 function metricCard(label,value,caption,icon){return '<article class="admin-metric"><span class="metric-icon">'+icon+'</span><div><small>'+label+'</small><strong>'+value+'</strong><span>'+caption+'</span></div></article>';}
 async function fetchCount(query){
  const {count,error}=await query;
